@@ -288,3 +288,26 @@ lib-cov/
 .nuxt/
 .next/
 bower_components/
+
+==========================================
+
+Tauri / CutCube
+
+==========================================
+
+dist/
+src-tauri/target/
+src-tauri/gen/schemas/
+*.key
+*.key.pub
+
+# Tear
+.tear-failures/
+
+# Exceptions: these belong to the project
+!pnpm-lock.yaml
+!Cargo.lock
+!AGENTS.md
+13 Landing page-html.zip
+Reel Cutter Classic Desktop Screens-project.zip
+index1.html
