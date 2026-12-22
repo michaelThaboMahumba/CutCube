@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CutCube — Turn movies into narrated reels</title>
+    <meta
+      name="description"
+      content="Find scenes, trim clips, write the script and export for Reels, Shorts and TikTok. CutCube works on your computer."
+    />
+    <link rel="icon" href="/logo/cutcube-mark.svg" type="image/svg+xml" />
+    <style>
+      :root {
+        --bg: #171917;
+        --panel: #1e211e;
+        --border: #2d332d;
+        --text: #e8efe9;
+        --muted: #8c968e;
+        --primary: #a8ecc4;
+        --primary-ink: #0d2418;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+
+      body {
+        background:
+          radial-gradient(1200px 600px at 50% -200px, #24352a 0%, transparent 70%),
+          var(--bg);
+        color: var(--text);
+        font-family: Inter, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .shell {
+        display: flex;
+        min-height: 100vh;
+        flex-direction: column;
+        padding: 0 24px;
+      }
+
+      header {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 20px 0;
+        max-width: 1040px;
+        width: 100%;
+        margin: 0 auto;
+      }
+
+      header img {
+        width: 26px;
+        height: 26px;
+      }
+
+      header .name {
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      header nav {
+        margin-left: auto;
+        display: flex;
+        gap: 18px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+
+      header nav a {
+        text-decoration: none;
+      }
+
+      header nav a:hover {
+        color: var(--text);
+      }
+
+      main {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 40px 0 72px;
+      }
+
+      .hero-art {
+        width: min(380px, 70vw);
+        height: auto;
+        margin-bottom: 28px;
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(30px, 5vw, 46px);
+        font-weight: 500;
+        letter-spacing: -0.02em;
+        max-width: 720px;
+      }
+
+      .tagline {
+        margin: 14px 0 0;
+        max-width: 560px;
+        color: var(--muted);
+        font-size: 15px;
+        line-height: 1.7;
+      }
+
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        margin-top: 30px;
+      }
+
+      .primary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        border-radius: 999px;
+        background: var(--primary);
+        color: var(--primary-ink);
+        padding: 11px 24px;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: transform 120ms ease, filter 120ms ease;
+      }
+
+      .primary:hover {
+        filter: brightness(1.05);
+        transform: translateY(-1px);
+      }
+
+      .secondary {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 11px 20px;
+        font-size: 14px;
+        text-decoration: none;
+        color: var(--text);
+      }
+
+      .secondary:hover {
+        background: var(--panel);
+      }
+
+      .platforms {
+        margin-top: 16px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+        gap: 14px;
+        width: 100%;
+        max-width: 880px;
+        margin: 56px auto 0;
+        text-align: left;
+      }
+
+      .feature {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: color-mix(in srgb, var(--panel) 70%, transparent);
+        padding: 16px;
+      }
+
+      .feature h2 {
+        margin: 0 0 6px;
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      .feature p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      footer {
+        width: 100%;
+        max-width: 1040px;
+        margin: 0 auto;
+        border-top: 1px solid var(--border);
+        padding: 18px 0 26px;
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 12px;
+        color: var(--muted);
+      }
+
+      footer a {
+        text-decoration: none;
+      }
+
+      footer a:hover {
+        color: var(--text);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="shell">
+      <header>
+        <img src="/logo/cutcube-mark.svg" alt="" />
+        <span class="name">CutCube</span>
+        <nav>
+          <a href="https://github.com/michaelThaboMahumba/CutCube">GitHub</a>
+          <a href="https://github.com/michaelThaboMahumba/CutCube/releases/latest">Releases</a>
+        </nav>
+      </header>
+
+      <main>
+        <img class="hero-art" src="/logo/cutcube-hero-dark.svg" alt="CutCube" />
+        <h1>Turn movies into narrated reels</h1>
+        <p class="tagline">
+          Find scenes, trim clips, write the script, record a voiceover and export for
+          Reels, Shorts and TikTok. Your movie stays on your computer.
+        </p>
+
+        <div class="actions">
+          <a id="download" class="primary" href="/download">
+            <span id="download-label">Download CutCube</span>
+          </a>
+          <a class="secondary" href="https://github.com/michaelThaboMahumba/CutCube/releases/latest">
+            All downloads
+          </a>
+        </div>
+        <div class="platforms" id="platforms">Windows · macOS · Linux</div>
+
+        <div class="features">
+          <div class="feature">
+            <h2>Find the moments</h2>
+            <p>Scene detection marks the interesting parts of the movie so you can keep what matters.</p>
+          </div>
+          <div class="feature">
+            <h2>Write and voice it</h2>
+            <p>Draft the narration per scene, then record your voice or use a generated one.</p>
+          </div>
+          <div class="feature">
+            <h2>Export everywhere</h2>
+            <p>Vertical for Reels and Shorts, horizontal for YouTube, with the audio already balanced.</p>
+          </div>
+        </div>
+      </main>
+
+      <footer>
+        <span>CutCube · made for storytellers</span>
+        <span>
+          <a href="https://github.com/michaelThaboMahumba/CutCube/blob/main/LICENSE">Licences</a>
+        </span>
+      </footer>
+    </div>
+
+    <script>
+      (function () {
+        const ua = navigator.userAgent;
+        const platform = /Windows/i.test(ua)
+          ? 'Windows'
+          : /Macintosh|Mac OS X/i.test(ua)
+            ? 'macOS'
+            : /Linux|X11/i.test(ua)
+              ? 'Linux'
+              : null;
+        const label = document.getElementById('download-label');
+        if (platform && label) label.textContent = 'Download for ' + platform;
+      })();
+    </script>
+  </body>
+</html>

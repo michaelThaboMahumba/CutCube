@@ -1,0 +1,157 @@
+{
+  "artboards": [
+    {
+      "file": "01-launch.dc.html",
+      "x": 0,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "01 App launch",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "02-empty.dc.html",
+      "x": 1400,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "02 Empty state",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "03-loading.dc.html",
+      "x": 2800,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "03 Loading movie",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "04-analyzing.dc.html",
+      "x": 4200,
+      "y": 0,
+      "w": 1280,
+      "h": 800,
+      "title": "04 Finding scenes",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "05-scene-selected.dc.html",
+      "x": 0,
+      "y": 900,
+      "w": 1280,
+      "h": 800,
+      "title": "05 Scene selected",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "06-trim.dc.html",
+      "x": 1400,
+      "y": 900,
+      "w": 1280,
+      "h": 800,
+      "title": "06 Trim step",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "07-script.dc.html",
+      "x": 2800,
+      "y": 900,
+      "w": 1280,
+      "h": 800,
+      "title": "07 Script step",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "08-export-choose.dc.html",
+      "x": 4200,
+      "y": 900,
+      "w": 1280,
+      "h": 800,
+      "title": "08 Export choose format",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "09-export-progress.dc.html",
+      "x": 0,
+      "y": 1800,
+      "w": 1280,
+      "h": 800,
+      "title": "09 Exporting",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "10-export-done.dc.html",
+      "x": 1400,
+      "y": 1800,
+      "w": 1280,
+      "h": 800,
+      "title": "10 Export done",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "11-error.dc.html",
+      "x": 2800,
+      "y": 1800,
+      "w": 1280,
+      "h": 800,
+      "title": "11 Movie could not open",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "12-settings-billing.dc.html",
+      "x": 4200,
+      "y": 1800,
+      "w": 1280,
+      "h": 800,
+      "title": "12 Settings and billing",
+      "expand": "fill",
+      "is_interactive": true
+    },
+    {
+      "file": "13-landing.dc.html",
+      "x": 0,
+      "y": 2700,
+      "w": 1440,
+      "h": 3300,
+      "title": "13 Landing page",
+      "expand": "fill"
+    },
+    {
+      "file": "Empty.dc.html",
+      "x": 5560,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "file": "Export.dc.html",
+      "x": 6920,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    },
+    {
+      "file": "Scene.dc.html",
+      "x": 8280,
+      "y": 0,
+      "w": 1280,
+      "h": 800
+    }
+  ],
+  "launch": {
+    "view": "canvas"
+  }
+}

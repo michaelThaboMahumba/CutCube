@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CutCube — mark, lockup, sizes</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --ink:#0f1210; --card:#171917; --line:#2d332d;
+    --text:#e8efe9; --muted:#8c968e; --mint:#a8ecc4;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--ink);color:var(--text);font-family:Inter,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1120px;margin:0 auto;padding:48px 32px 80px}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mint);margin:0 0 12px}
+  h1{font-size:26px;font-weight:600;letter-spacing:-.02em;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13.5px;margin:0 0 36px;max-width:60ch;line-height:1.6}
+  section{border-top:1px solid var(--line);padding:26px 0 30px}
+  section h2{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:500;margin:0 0 20px}
+  .row{display:flex;flex-wrap:wrap;gap:28px;align-items:center}
+  .hero{background:radial-gradient(90% 120% at 20% 0%, #a8ecc414, transparent 60%),var(--card);border:1px solid var(--line);border-radius:20px;padding:40px 44px;display:flex;gap:22px;align-items:center}
+  .wordmark{font-size:44px;letter-spacing:-.035em;line-height:1;font-weight:600;color:#f2f7f3}
+  .wordmark b{font-weight:700}
+  .wordmark.light{color:#171917}
+  .tag{font-size:12.5px;color:var(--muted);margin-top:8px;letter-spacing:-.005em}
+  .stack{display:flex;align-items:center;gap:20px}
+  .on-light{background:#eef2ee;border-radius:16px;padding:20px 24px;display:flex;align-items:center;gap:20px}
+  .size-label{font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted);text-align:center;margin-top:6px}
+  .cell{display:flex;flex-direction:column;align-items:center}
+  .pill{font-family:'IBM Plex Mono',monospace;font-size:11px;color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:5px 10px}
+  .swatches{display:flex;gap:10px;flex-wrap:wrap}
+  .sw{width:132px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--card)}
+  .sw .chipc{height:56px}
+  .sw .meta{padding:8px 10px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;color:var(--muted);line-height:1.5}
+  .sw .meta b{display:block;color:var(--text);font-weight:500}
+  code{font-family:'IBM Plex Mono',monospace;font-size:12px;background:#1a1d1a;border:1px solid var(--line);border-radius:6px;padding:2px 6px;color:#cfe8da}
+  .note{font-size:12.5px;color:var(--muted);line-height:1.7;margin:14px 0 0}
+  .note a{color:var(--mint);text-decoration:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eyebrow">CutCube · Voxel Cut · 5 × 5</p>
+  <h1>The mark, the lockup, the small sizes</h1>
+  <p class="sub">Same letter on two faces of one cube. Flat isometric vector, built from <code>scripts/logo/gen-logo.mjs</code> — never redraw it by hand, regenerate it. <a href="hero-preview.html" style="color:var(--mint)">Crafted hero asset →</a></p>
+
+  <section>
+    <h2>Lockup · dark</h2>
+    <div class="hero">
+      <img src="./cutcube-mark.svg" width="92" height="92" alt="">
+      <div>
+        <div class="wordmark">Cut<b>Cube</b></div>
+        <div class="tag">Turn a full movie into a narrated vertical reel.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Lockup · light</h2>
+    <div class="on-light">
+      <img src="./cutcube-mark.svg" width="72" height="72" alt="">
+      <div>
+        <div class="wordmark light" style="font-size:36px">Cut<b>Cube</b></div>
+        <div class="tag" style="color:#5f6a61">Turn a full movie into a narrated vertical reel.</div>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Size ladder — dark surface</h2>
+    <div class="stack" style="background:#171917;border:1px solid var(--line);border-radius:16px;padding:22px 26px;display:inline-flex">
+      <div class="cell"><img src="./cutcube-mark.svg" width="128" height="128" alt=""><span class="size-label">128</span></div>
+      <div class="cell"><img src="./cutcube-mark.svg" width="64" height="64" alt=""><span class="size-label">64</span></div>
+      <div class="cell"><img src="./cutcube-mark.svg" width="48" height="48" alt=""><span class="size-label">48</span></div>
+      <div class="cell"><img src="./cutcube-mark.svg" width="32" height="32" alt=""><span class="size-label">32</span></div>
+      <div class="cell"><img src="./cutcube-mark.svg" width="24" height="24" alt=""><span class="size-label">24</span></div>
+      <div class="cell"><img src="./cutcube-mark.svg" width="16" height="16" alt=""><span class="size-label">16</span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>App icon</h2>
+    <div class="row">
+      <div class="cell"><img src="./icons/128x128@2x.png" width="128" height="128" alt=""><span class="size-label">256</span></div>
+      <div class="cell"><img src="./icons/128x128.png" width="128" height="128" alt=""><span class="size-label">128</span></div>
+      <div class="cell"><img src="./icons/64x64.png" width="64" height="64" alt=""><span class="size-label">64</span></div>
+      <div class="cell"><img src="./icons/32x32.png" width="32" height="32" alt=""><span class="size-label">32</span></div>
+      <span class="pill">tray / installer / store</span>
+    </div>
+    <p class="note">Icons generated from <code>public/logo/cutcube-icon.svg</code> into <code>public/logo/icons/</code>.<br>
+    Adopt them with <code>pnpm exec tauri icon public/logo/cutcube-icon.svg</code> (writes <code>src-tauri/icons/</code>).</p>
+  </section>
+
+  <section>
+    <h2>One colour</h2>
+    <div class="row">
+      <div class="on-light"><img src="./cutcube-mark-mono.svg" width="84" height="84" alt=""></div>
+      <div style="background:#a8ecc4;border-radius:16px;padding:20px 24px"><img src="./cutcube-mark-mono.svg" width="84" height="84" alt="" style="filter:brightness(0) saturate(100%)"></div>
+    </div>
+    <p class="note">Mint on dark, or knock it out of a single mint plate — stamps, favicons, watermarks.</p>
+  </section>
+
+  <section>
+    <h2>Tokens</h2>
+    <div class="swatches">
+      <div class="sw"><div class="chipc" style="background:#a8ecc4"></div><div class="meta"><b>#a8ecc4</b>block / accent</div></div>
+      <div class="sw"><div class="chipc" style="background:#83d3a8"></div><div class="meta"><b>#83d3a8</b>block, side face</div></div>
+      <div class="sw"><div class="chipc" style="background:#2d4a39"></div><div class="meta"><b>#2d4a39</b>cube, top</div></div>
+      <div class="sw"><div class="chipc" style="background:#1d3528"></div><div class="meta"><b>#1d3528</b>cube, front</div></div>
+      <div class="sw"><div class="chipc" style="background:#14281d"></div><div class="meta"><b>#14281d</b>cube, side</div></div>
+      <div class="sw"><div class="chipc" style="background:#0f1210"></div><div class="meta"><b>#0f1210</b>icon ground</div></div>
+      <div class="sw"><div class="chipc" style="background:#0d2418"></div><div class="meta"><b>#0d2418</b>mono knockout</div></div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

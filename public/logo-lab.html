@@ -1,0 +1,457 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CutCube — logo lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0f1210; --card:#171917; --card-2:#1a1d1a; --line:#2d332d;
+    --text:#e8efe9; --muted:#8c968e; --mint:#a8ecc4; --mint-dim:#a8ecc414;
+  }
+  body.light{
+    --bg:#eef2ee; --card:#ffffff; --card-2:#f6f8f6; --line:#d9e0da;
+    --text:#171917; --muted:#5f6a61;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:Inter,system-ui,-apple-system,sans-serif;
+    -webkit-font-smoothing:antialiased;
+    padding:40px 32px 72px;
+  }
+  header{max-width:1180px;margin:0 auto 28px;display:flex;flex-wrap:wrap;gap:18px;align-items:flex-end;justify-content:space-between}
+  .eyebrow{font-family:'IBM Plex Mono',monospace;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--mint);margin:0 0 10px}
+  h1{margin:0;font-size:30px;line-height:1.1;letter-spacing:-.02em;font-weight:600}
+  h1 span{color:var(--muted);font-weight:400}
+  .lede{margin:10px 0 0;max-width:56ch;font-size:13.5px;line-height:1.6;color:var(--muted)}
+  .controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  button{
+    font:inherit;font-size:12.5px;color:var(--text);background:var(--card);
+    border:1px solid var(--line);border-radius:999px;padding:8px 14px;cursor:pointer;
+    transition:background .15s,border-color .15s,color .15s;
+  }
+  button:hover{background:var(--card-2);border-color:#4a544c}
+  button[aria-pressed="true"]{background:var(--mint-dim);border-color:#3f6f57;color:var(--mint)}
+  .grid{max-width:1180px;margin:0 auto;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+  .card{
+    position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;
+    overflow:hidden;display:flex;flex-direction:column;
+    transition:border-color .2s, grid-column .2s;
+  }
+  .card:hover{border-color:#3f4a41}
+  .stage{
+    position:relative;aspect-ratio:1/1;width:100%;
+    background:
+      radial-gradient(120% 90% at 62% 22%, rgba(168,236,196,.10), transparent 62%),
+      radial-gradient(90% 70% at 30% 96%, rgba(168,236,196,.05), transparent 70%);
+  }
+  body.light .stage{background:radial-gradient(120% 90% at 62% 22%, rgba(13,36,24,.07), transparent 62%)}
+  canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  .meta{display:flex;gap:12px;align-items:flex-start;padding:12px 14px 14px;border-top:1px solid var(--line)}
+  .meta h2{margin:0;font-size:13px;font-weight:600;letter-spacing:.01em}
+  .meta p{margin:5px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+  .chip{
+    flex:0 0 auto;width:34px;height:34px;border-radius:8px;background:var(--card-2);
+    border:1px solid var(--line);display:grid;place-items:center;overflow:hidden;
+  }
+  .chip img{width:24px;height:24px;display:block}
+  .num{
+    position:absolute;top:10px;left:12px;font-family:'IBM Plex Mono',monospace;font-size:10.5px;
+    color:var(--muted);letter-spacing:.14em;
+  }
+  .card.is-large{grid-column:span 2}
+  @media (max-width:680px){ .card.is-large{grid-column:span 1} body{padding:24px 16px 48px} }
+  footer{max-width:1180px;margin:34px auto 0;font-size:11.5px;color:var(--muted);font-family:'IBM Plex Mono',monospace;letter-spacing:.02em}
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<header>
+  <div>
+    <p class="eyebrow">CutCube · logo lab</p>
+    <h1>A cube, cut twice <span>— the C in boxes</span></h1>
+    <p class="lede">Two faces, two block-built C’s. Drag any cube to turn it. Click a card to blow it up. The chip on the right is the mark at 24 px.</p>
+  </div>
+  <div class="controls">
+    <button id="spin" aria-pressed="true">Idle motion</button>
+    <button id="theme">Light surface</button>
+  </div>
+</header>
+
+<main class="grid" id="grid"></main>
+<footer>three.js · r161 · drag to rotate · scroll to zoom · toDataURL for stills</footer>
+
+<script type="module">
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+/* ---------- brand ---------- */
+const MINT      = 0xa8ecc4;
+const SHELL     = 0x151a15;
+const SHELL_DEEP= 0x0d2418;
+
+/* ---------- voxel C ---------- */
+const N = 5;
+const CELL = 2 / N;
+const BS = CELL * 0.86;      // block size
+const DEPTH = 0.26;          // how far blocks stand off the face
+const FACE = 1.0;
+
+// 5x5 mask, row 0 = top, opens to the right
+const C_MASK = [
+  [0,1,1,1,0],
+  [1,0,0,0,0],
+  [1,0,0,0,0],
+  [1,0,0,0,0],
+  [0,1,1,1,0],
+];
+
+function cCells(mirror=false){
+  const out = [];
+  for (let r=0;r<N;r++){
+    for (let c=0;c<N;c++){
+      const bit = C_MASK[r][mirror ? N-1-c : c];
+      if (bit) out.push({ u:(c-(N-1)/2)*CELL, v:((N-1)/2-r)*CELL, r, c });
+    }
+  }
+  return out;
+}
+
+/* ---------- shared geometry ---------- */
+const shellGeo = new RoundedBoxGeometry(2,2,2, 5, 0.055);
+const blockGeo = new RoundedBoxGeometry(BS, BS, DEPTH, 2, 0.032);
+const tileGeo  = new RoundedBoxGeometry(CELL*0.94, CELL*0.94, 0.16, 2, 0.026);
+
+function shellMat(extra={}){
+  return new THREE.MeshStandardMaterial({
+    color:SHELL, roughness:0.5, metalness:0.55, envMapIntensity:0.7, ...extra
+  });
+}
+function mintMat(extra={}){
+  return new THREE.MeshStandardMaterial({
+    color:MINT, roughness:0.34, metalness:0.18,
+    emissive:0x0e3d27, emissiveIntensity:0.7, envMapIntensity:0.9, ...extra
+  });
+}
+
+/* ---------- face of blocks ---------- */
+function faceBlocks({mirror=false, material, depth=DEPTH, lift=0, geo=blockGeo}){
+  const g = new THREE.Group();
+  const cells = cCells(mirror);
+  cells.forEach((cell, i) => {
+    const m = new THREE.Mesh(geo, material);
+    m.position.set(cell.u, cell.v, FACE + depth/2 - 0.035 + lift);
+    m.userData.baseZ = m.position.z;
+    m.userData.i = i;
+    g.add(m);
+  });
+  g.userData.cells = cells;
+  return g;
+}
+
+/* ---------- concepts ---------- */
+function buildConcept(id){
+  const root = new THREE.Group();
+  let update = null;
+
+  const solid = () => new THREE.Mesh(shellGeo, shellMat());
+
+  if (id === 'voxel'){
+    root.add(solid());
+    const front = faceBlocks({ material: mintMat() });
+    const right = faceBlocks({ material: mintMat() });
+    right.rotation.y = Math.PI / 2;
+    root.add(front, right);
+  }
+
+  if (id === 'corner'){
+    root.add(solid());
+    // front C opens toward the right face; right C mirrored so it opens back
+    // toward the front face — the two mouths meet across the front-right edge.
+    const front = faceBlocks({ material: mintMat() });
+    const right = faceBlocks({ material: mintMat(), mirror:true });
+    right.rotation.y = Math.PI / 2;
+    root.add(front, right);
+    const light = new THREE.PointLight(0xa8ecc4, 2.4, 6, 2);
+    light.position.set(1.6, 0.2, 1.6);
+    root.add(light);
+  }
+
+  if (id === 'carved'){
+    // dark tiles with a C-shaped hole; mint floor sits behind the hole
+    root.add(new THREE.Mesh(shellGeo, shellMat({ roughness:0.62 })));
+    const floorMat = new THREE.MeshStandardMaterial({
+      color:MINT, roughness:0.5, metalness:0.1,
+      emissive:0x2b8a5c, emissiveIntensity:1.15
+    });
+    const floorGeo = new THREE.PlaneGeometry(1.86, 1.86);
+    const tileMat = shellMat({ color:0x1b211b, roughness:0.72, metalness:0.3 });
+
+    for (const [mirror, rotY] of [[false,0],[true,Math.PI/2]]){
+      const face = new THREE.Group();
+      const floor = new THREE.Mesh(floorGeo, floorMat);
+      floor.position.z = FACE + 0.002;
+      face.add(floor);
+      for (let r=0;r<N;r++){
+        for (let c=0;c<N;c++){
+          if (C_MASK[r][mirror ? N-1-c : c]) continue;   // leave the C open
+          const t = new THREE.Mesh(tileGeo, tileMat);
+          t.position.set((c-(N-1)/2)*CELL, ((N-1)/2-r)*CELL, FACE + 0.06);
+          face.add(t);
+        }
+      }
+      face.rotation.y = rotY;
+      root.add(face);
+    }
+  }
+
+  if (id === 'chamfer'){
+    const plane = new THREE.Plane(new THREE.Vector3(-1,-1,-1).normalize(), 2.7/Math.sqrt(3));
+    // a sharp cube so the clipped cut and the mint face line up exactly
+    const shell = new THREE.Mesh(new THREE.BoxGeometry(2,2,2), shellMat({ clippingPlanes:[plane] }));
+    root.add(shell);
+
+    const a = new THREE.Vector3(1,1,0.7), b = new THREE.Vector3(1,0.7,1), c = new THREE.Vector3(0.7,1,1);
+    const off = new THREE.Vector3(1,1,1).normalize().multiplyScalar(0.0015);
+    const tri = new THREE.BufferGeometry().setFromPoints([a.clone().add(off), b.clone().add(off), c.clone().add(off)]);
+    tri.computeVertexNormals();
+    root.add(new THREE.Mesh(tri, mintMat({ side:THREE.DoubleSide, roughness:0.28, metalness:0.1, emissive:0x11462c, emissiveIntensity:0.85 })));
+
+    const front = faceBlocks({ material: mintMat() });
+    const right = faceBlocks({ material: mintMat() });
+    right.rotation.y = Math.PI / 2;
+    root.add(front, right);
+  }
+
+  if (id === 'glass'){
+    root.add(new THREE.Mesh(shellGeo, shellMat({
+      transparent:true, opacity:0.16, color:0x9fe8c4, roughness:0.12, metalness:0.9, envMapIntensity:1.4
+    })));
+    const edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(new THREE.BoxGeometry(1.995,1.995,1.995)),
+      new THREE.LineBasicMaterial({ color:MINT, transparent:true, opacity:0.5 })
+    );
+    root.add(edges);
+
+    const front = faceBlocks({ material: mintMat({ emissiveIntensity:0.9 }) });
+    const right = faceBlocks({ material: mintMat({ emissiveIntensity:0.9 }) });
+    right.rotation.y = Math.PI / 2;
+    root.add(front, right);
+
+    const light = new THREE.PointLight(0xa8ecc4, 3, 7, 2);
+    light.position.set(-1.4, 1.2, 1.8);
+    root.add(light);
+  }
+
+  if (id === 'pop'){
+    root.add(solid());
+    const front = faceBlocks({ material: mintMat({ emissiveIntensity:0.85 }) });
+    const right = faceBlocks({ material: mintMat({ emissiveIntensity:0.85 }) });
+    right.rotation.y = Math.PI / 2;
+    root.add(front, right);
+    const all = [...front.children, ...right.children];
+    all.forEach((m, i) => { m.userData.seed = i * 0.75; });
+    update = (t) => {
+      for (const m of all){
+        const k = 0.045 + 0.055 * Math.sin(t * 1.1 + m.userData.seed);
+        m.position.z = m.userData.baseZ + k;
+      }
+    };
+  }
+
+  return { root, update };
+}
+
+/* ---------- one 3D view ---------- */
+class LogoView {
+  constructor(canvas, conceptId){
+    this.canvas = canvas;
+    this.spin = true;
+    this.yaw = 0; this.pitch = 0;
+    this.dragging = false; this.moved = false;
+
+    const r = this.renderer = new THREE.WebGLRenderer({
+      canvas, antialias:true, alpha:true, preserveDrawingBuffer:true
+    });
+    r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    r.toneMapping = THREE.ACESFilmicToneMapping;
+    r.toneMappingExposure = 1.06;
+    r.localClippingEnabled = true;
+
+    const scene = this.scene = new THREE.Scene();
+    try {
+      const pmrem = new THREE.PMREMGenerator(r);
+      scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+      pmrem.dispose();
+    } catch(e){ /* env is a bonus, not a requirement */ }
+
+    this.camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+    this.dist = 7.0;
+    this.camera.position.set(2.9, 2.35, 4.0);
+    this.camera.lookAt(0, 0, 0);
+
+    scene.add(new THREE.HemisphereLight(0xd9ffe9, 0x080b08, 0.75));
+    const key = new THREE.DirectionalLight(0xffffff, 2.6); key.position.set(4.5, 6.5, 5.5); scene.add(key);
+    const rim = new THREE.DirectionalLight(0x9dffc8, 2.0); rim.position.set(-5.5, -0.5, -4.5); scene.add(rim);
+    const under = new THREE.DirectionalLight(0x6fe3a6, 0.8); under.position.set(2.5, -5, -1.5); scene.add(under);
+
+    const built = buildConcept(conceptId);
+    this.root = built.root;
+    this.update = built.update;
+    scene.add(this.root);
+
+    this.bindPointer();
+    this.resize();
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+  }
+
+  bindPointer(){
+    const c = this.canvas;
+    let last = null;
+    c.addEventListener('pointerdown', e => {
+      this.dragging = true; this.moved = false; last = { x:e.clientX, y:e.clientY };
+      c.setPointerCapture(e.pointerId);
+    });
+    c.addEventListener('pointermove', e => {
+      if (!this.dragging || !last) return;
+      const dx = e.clientX - last.x, dy = e.clientY - last.y;
+      if (Math.abs(dx) + Math.abs(dy) > 3) this.moved = true;
+      this.yaw   += dx * 0.008;
+      this.pitch += dy * 0.006;
+      this.pitch = Math.max(-0.55, Math.min(0.7, this.pitch));
+      last = { x:e.clientX, y:e.clientY };
+    });
+    const end = e => {
+      this.dragging = false; last = null;
+      try { c.releasePointerCapture(e.pointerId); } catch(_){}
+    };
+    c.addEventListener('pointerup', end);
+    c.addEventListener('pointercancel', end);
+    c.addEventListener('wheel', e => {
+      e.preventDefault();
+      this.dist = Math.max(5.0, Math.min(9.5, this.dist + e.deltaY * 0.0025));
+      this.applyCamera();
+    }, { passive:false });
+  }
+
+  resize(){
+    const box = this.canvas.parentElement.getBoundingClientRect();
+    const w = Math.max(1, Math.floor(box.width));
+    const h = Math.max(1, Math.floor(box.height));
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+    this.applyCamera();
+  }
+
+  applyCamera(){
+    const d = this.dist, el = 0.42;
+    this.camera.position.set(Math.cos(el)*Math.sin(0.62)*d, Math.sin(el)*d, Math.cos(el)*Math.cos(0.62)*d);
+    this.camera.lookAt(0, 0, 0);
+  }
+
+  render(t, dt){
+    if (this.update) this.update(t);
+    const swayY = this.spin ? Math.sin(t * 0.42) * 0.40 : 0;
+    const swayX = this.spin ? Math.sin(t * 0.31) * 0.055 : 0;
+    const idleY = this.spin ? 0 : -0.62;
+    this.root.rotation.y = idleY + swayY + this.yaw;
+    this.root.rotation.x = swayX + this.pitch;
+    this.root.position.y = this.spin ? Math.sin(t * 0.7) * 0.035 : 0;
+    this.renderer.render(this.scene, this.camera);
+  }
+}
+
+/* ---------- cards ---------- */
+const CONCEPTS = [
+  { id:'voxel',   name:'Voxel Cut',     blurb:'Solid cube, the block C on the front and the side. Plainest read, holds up smallest.' },
+  { id:'corner',  name:'Corner C · C',  blurb:'The two C mouths meet across the front edge, so the pair hugs the corner it was cut on.' },
+  { id:'carved',  name:'Carved Glow',   blurb:'The C is a hole cut through a tiled face, mint light coming from inside the cube.' },
+  { id:'chamfer', name:'Chamfer',       blurb:'One corner sliced off with a mint cut face. Says “cut” without touching the letters.' },
+  { id:'glass',   name:'Glass Blocks',  blurb:'Translucent shell, blocks floating inside. Lighter, better on white backgrounds.' },
+  { id:'pop',     name:'Pop',           blurb:'Blocks lifted off the face at drifting depths — the C is mid-assembly, like clips snapping in.' },
+];
+
+const grid = document.getElementById('grid');
+const views = [];
+
+for (const [i, c] of CONCEPTS.entries()){
+  const card = document.createElement('article');
+  card.className = 'card';
+  card.innerHTML = `
+    <div class="stage">
+      <span class="num">${String(i+1).padStart(2,'0')}</span>
+      <canvas></canvas>
+    </div>
+    <div class="meta">
+      <div style="flex:1 1 auto">
+        <h2>${c.name}</h2>
+        <p>${c.blurb}</p>
+      </div>
+      <div class="chip" title="at 24 px"><img alt=""></div>
+    </div>`;
+  grid.appendChild(card);
+  const canvas = card.querySelector('canvas');
+  const view = new LogoView(canvas, c.id);
+  views.push(view);
+
+  card.querySelector('.stage').addEventListener('click', () => {
+    if (view.moved) return;                 // a drag is not a click
+    card.classList.toggle('is-large');
+  });
+  card.querySelector('.chip').addEventListener('click', e => {
+    e.stopPropagation();
+    const a = document.createElement('a');
+    a.href = canvas.toDataURL('image/png');
+    a.download = `cutcube-${c.id}.png`;
+    a.click();
+  });
+
+  // one still for the 24 px chip, once the first frames are in
+  setTimeout(() => {
+    try { card.querySelector('.chip img').src = canvas.toDataURL('image/png'); } catch(_){}
+  }, 900);
+}
+
+/* ---------- controls ---------- */
+const spinBtn = document.getElementById('spin');
+spinBtn.addEventListener('click', () => {
+  const on = spinBtn.getAttribute('aria-pressed') !== 'true';
+  spinBtn.setAttribute('aria-pressed', String(on));
+  views.forEach(v => v.spin = on);
+});
+
+const themeBtn = document.getElementById('theme');
+themeBtn.addEventListener('click', () => {
+  document.body.classList.toggle('light');
+  themeBtn.textContent = document.body.classList.contains('light') ? 'Dark surface' : 'Light surface';
+});
+
+/* ---------- loop ---------- */
+let prev = performance.now();
+function tick(now){
+  const t = now / 1000;
+  const dt = Math.min(0.05, (now - prev) / 1000);
+  prev = now;
+  for (const v of views) v.render(t, dt);
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

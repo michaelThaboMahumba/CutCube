@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Reel Cutter, settings and billing</title>
+<script src="./_runtime/react.js"></script>
+<script src="./_runtime/react-dom.js"></script>
+<script src="./_runtime/support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0;font-family:"Inter",system-ui,sans-serif}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="width:1280px;height:800px;box-sizing:border-box;background:#171917;color:#e8efe9;display:flex;flex-direction:column;font-size:14px;overflow:hidden">
+  <div style="height:32px;background:#121412;border-bottom:1px solid #2d332d;display:flex;align-items:center;gap:20px;padding:0 14px;font-size:13px;color:#aab3ac;flex-shrink:0"><span>File</span><span>Edit</span><span>View</span><span>Help</span></div>
+  <div style="height:50px;background:#1a1d1a;border-bottom:1px solid #2d332d;display:flex;align-items:center;padding:0 14px;flex-shrink:0"><span style="font-size:15px;color:#f2f7f3">Settings</span></div>
+  <div style="display:flex;flex:1;min-height:0">
+    <div style="width:220px;background:#1e211e;border-right:1px solid #2d332d;padding:16px 10px;box-sizing:border-box;display:flex;flex-direction:column;gap:4px">
+      <div style="padding:9px 12px;border-radius:8px;background:#2a2f2a;color:#a8ecc4">Billing</div>
+      <div style="padding:9px 12px;border-radius:8px;color:#d0d8d1">Account</div>
+      <div style="padding:9px 12px;border-radius:8px;color:#d0d8d1">Editing defaults</div>
+      <div style="padding:9px 12px;border-radius:8px;color:#d0d8d1">Export folders</div>
+      <div style="padding:9px 12px;border-radius:8px;color:#d0d8d1">AI features</div>
+      <div style="padding:9px 12px;border-radius:8px;color:#d0d8d1">About</div>
+    </div>
+    <div style="flex:1;padding:24px 28px;box-sizing:border-box;display:flex;flex-direction:column;gap:18px;overflow:hidden">
+      <div>
+        <div style="font-size:18px;color:#f2f7f3">Billing</div>
+        <div style="color:#8c968e;margin-top:4px">You're on the free plan. Your first movie is free.</div>
+      </div>
+      <div style="background:#1e211e;border:1px solid #2d332d;border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:14px">
+        <div style="flex:1"><div style="color:#f2f7f3">First movie: free</div><div style="color:#8c968e;font-size:12px;margin-top:2px">Used 0 of 1. Full export included.</div></div>
+        <div style="width:180px;height:6px;border-radius:6px;background:#2d332d"><div style="width:0%;height:6px;border-radius:6px;background:#a8ecc4"></div></div>
+      </div>
+      <div style="display:flex;gap:12px">
+        <div style="flex:1;background:#1e211e;border:1px solid #2d332d;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <div style="color:#f2f7f3">Per clip</div>
+          <div style="color:#8c968e;font-size:12px;line-height:1.6">Pay only for the reels you make. Good for occasional projects.</div>
+          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center"><span style="color:#d0d8d1">Credit pack</span><button style="background:#252925;color:#e8efe9;border:1px solid #3a423b;border-radius:999px;padding:7px 14px;font-size:13px">Buy credits</button></div>
+        </div>
+        <div style="flex:1;background:#1e211e;border:1.5px solid #a8ecc4;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span style="color:#f2f7f3">Per month</span><span style="background:#a8ecc42b;color:#a8ecc4;border-radius:999px;padding:3px 10px;font-size:11px">Most popular</span></div>
+          <div style="color:#8c968e;font-size:12px;line-height:1.6">Unlimited movies, AI scene finding, voiceover, and automation.</div>
+          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center"><span style="color:#d0d8d1">Start monthly</span><button style="background:#a8ecc4;color:#0d2418;border:none;border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600">Choose monthly</button></div>
+        </div>
+        <div style="flex:1;background:#1e211e;border:1px solid #2d332d;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span style="color:#f2f7f3">Per year</span><span style="color:#a8ecc4;font-size:12px">Save two months</span></div>
+          <div style="color:#8c968e;font-size:12px;line-height:1.6">Everything in monthly, billed once a year.</div>
+          <div style="margin-top:auto;display:flex;justify-content:space-between;align-items:center"><span style="color:#d0d8d1">Billed yearly</span><button style="background:#252925;color:#e8efe9;border:1px solid #3a423b;border-radius:999px;padding:7px 14px;font-size:13px">Choose yearly</button></div>
+        </div>
+      </div>
+      <div style="background:#1e211e;border:1px solid #2d332d;border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <div style="color:#f2f7f3">AI features</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;color:#d0d8d1"><span>Scene finding</span><span style="color:#a8ecc4;font-size:12px">On with a plan</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;color:#d0d8d1"><span>Voiceover generation</span><span style="color:#8c968e;font-size:12px">Plan required</span></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;color:#d0d8d1"><span>Automation runs</span><span style="color:#8c968e;font-size:12px">Plan required</span></div>
+      </div>
+    </div>
+  </div>
+  <div style="height:26px;background:#121412;border-top:1px solid #2d332d;display:flex;align-items:center;padding:0 14px;font-size:12px;color:#8c968e;flex-shrink:0">Settings, billing</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
