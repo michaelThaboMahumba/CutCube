@@ -66,6 +66,8 @@ pub fn run() {
             commands::detect_scenes,
             commands::generate_thumbnails,
             commands::recent_logs,
+            commands::save_voiceover,
+            commands::import_voiceover,
             commands::cancel_job,
             commands::export_project,
             commands::export_reel,

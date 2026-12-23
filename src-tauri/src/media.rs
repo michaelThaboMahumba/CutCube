@@ -169,6 +169,31 @@ pub fn probe(path: &Path) -> Result<MediaInfo, String> {
     })
 }
 
+/// Reads only the container duration, so audio-only files work too.
+pub fn probe_duration(path: &Path) -> Result<f64, String> {
+    let output = Command::new(ffprobe_path()?)
+        .args([
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=noprint_wrappers=1:nokey=1",
+        ])
+        .arg(path)
+        .output()
+        .map_err(|error| format!("Could not run FFprobe: {error}"))?;
+
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+
+    String::from_utf8_lossy(&output.stdout)
+        .trim()
+        .parse::<f64>()
+        .map_err(|error| format!("Could not read the duration: {error}"))
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct SceneCut {

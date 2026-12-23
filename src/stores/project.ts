@@ -43,6 +43,7 @@ export interface VoiceoverState {
   recorded: boolean;
   path: string | null;
   generated: boolean;
+  durationSeconds: number;
 }
 
 interface MovieInfo {
@@ -208,7 +209,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   format: 'vertical',
   exportFormat: 'vertical',
   mix: { narration: 80, movie: 35, music: 20, ducking: true },
-  voiceover: { recorded: false, path: null, generated: false },
+  voiceover: { recorded: false, path: null, generated: false, durationSeconds: 0 },
 
   loadingProgress: 0,
   analysisProgress: 0,

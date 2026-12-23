@@ -2,6 +2,7 @@ import { formatTimecode } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useLayoutStore } from '@/stores/layout';
 import { useProjectStore } from '@/stores/project';
+import { VoiceoverBar } from '@/features/narration/components/voiceover-bar';
 
 const WORDS_PER_SECOND = 2.5;
 
@@ -100,6 +101,8 @@ export function NarrationView() {
           })
         )}
       </div>
+
+      <VoiceoverBar />
     </div>
   );
 }

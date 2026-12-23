@@ -93,6 +93,72 @@ pub fn recent_logs(app: AppHandle) -> Result<String, String> {
         .join("\n"))
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VoiceoverFile {
+    path: String,
+    duration_seconds: f64,
+}
+
+fn voiceover_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let dir = app
+        .path()
+        .app_data_dir()
+        .map_err(|error| format!("Could not find the app data folder: {error}"))?
+        .join("voiceovers");
+    fs::create_dir_all(&dir)
+        .map_err(|error| format!("Could not create the voiceover folder: {error}"))?;
+    Ok(dir)
+}
+
+fn voiceover_stamp() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|duration| duration.as_millis() as u64)
+        .unwrap_or_default()
+}
+
+#[tauri::command]
+pub fn save_voiceover(
+    app: AppHandle,
+    data: Vec<u8>,
+    extension: Option<String>,
+) -> Result<VoiceoverFile, String> {
+    let extension = extension.unwrap_or_else(|| "webm".into());
+    let path = voiceover_dir(&app)?.join(format!("voiceover-{}.{extension}", voiceover_stamp()));
+
+    fs::write(&path, data).map_err(|error| format!("Could not save the recording: {error}"))?;
+
+    let duration_seconds = media::probe_duration(&path).unwrap_or(0.0);
+    Ok(VoiceoverFile {
+        path: path.to_string_lossy().to_string(),
+        duration_seconds,
+    })
+}
+
+#[tauri::command]
+pub fn import_voiceover(app: AppHandle, path: String) -> Result<VoiceoverFile, String> {
+    let source = PathBuf::from(path);
+    if !source.is_file() {
+        return Err("The audio file could not be found.".into());
+    }
+
+    let extension = source
+        .extension()
+        .and_then(|value| value.to_str())
+        .unwrap_or("audio")
+        .to_lowercase();
+    let target = voiceover_dir(&app)?.join(format!("voiceover-{}.{extension}", voiceover_stamp()));
+
+    fs::copy(&source, &target).map_err(|error| format!("Could not import the audio: {error}"))?;
+
+    let duration_seconds = media::probe_duration(&target).unwrap_or(0.0);
+    Ok(VoiceoverFile {
+        path: target.to_string_lossy().to_string(),
+        duration_seconds,
+    })
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ThumbnailRequest {

@@ -208,7 +208,13 @@ export function TimelineArea() {
 
             <div className="relative h-14 border-b border-line">
               {voiceover.path ? (
-                <div className="absolute top-1 bottom-1 left-0 flex w-1/3 items-center rounded-clip border border-narration bg-narration px-1.5 text-[11px] text-wave">
+                <div
+                  className="absolute top-1 bottom-1 left-0 flex items-center rounded-clip border border-narration bg-narration px-1.5 text-[11px] text-wave"
+                  style={{
+                    width: `${Math.min(100, (voiceover.durationSeconds / (total || 1)) * 100)}%`,
+                    minWidth: 24,
+                  }}
+                >
                   <Microphone className="mr-1 size-3" />
                   Voiceover
                 </div>
