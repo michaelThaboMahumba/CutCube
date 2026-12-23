@@ -1,0 +1,70 @@
+/* Design tokens from desktop-ui-screens.html. Do not add colours or sizes
+   that are not in the reference. */
+:root {
+  --cc-bg: #161815;
+  --cc-panel: #1a1d19;
+  --cc-bar: #121411;
+  --cc-line: #2b302b;
+  --cc-control: #363d35;
+  --cc-ink: #e6e9e4;
+  --cc-muted: #9aa39a;
+  --cc-accent: #a9ebc2;
+  --cc-accent-ink: #0f1a13;
+  --cc-clip-video: #3c6a52;
+  --cc-narration: #27465a;
+  --cc-narration-wave: #7fb7d9;
+  --cc-warning: #e3b866;
+
+  /* Interaction shades used by the reference stylesheet. */
+  --cc-hover: #252a24;
+  --cc-active: #2a3a2f;
+  --cc-track: #171a16;
+
+  --cc-radius: 4px;
+  --cc-radius-sm: 3px;
+}
+
+@theme inline {
+  --color-app: var(--cc-bg);
+  --color-panel: var(--cc-panel);
+  --color-bar: var(--cc-bar);
+  --color-line: var(--cc-line);
+  --color-control: var(--cc-control);
+  --color-ink: var(--cc-ink);
+  --color-muted: var(--cc-muted);
+  --color-accent: var(--cc-accent);
+  --color-accent-ink: var(--cc-accent-ink);
+  --color-clip: var(--cc-clip-video);
+  --color-narration: var(--cc-narration);
+  --color-wave: var(--cc-narration-wave);
+  --color-warning: var(--cc-warning);
+  --color-hover: var(--cc-hover);
+  --color-active: var(--cc-active);
+  --color-track: var(--cc-track);
+
+  --font-sans: "IBM Plex Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --radius-control: var(--cc-radius);
+  --radius-clip: var(--cc-radius-sm);
+
+  /* Compatibility aliases for the existing shadcn primitives. */
+  --color-background: var(--cc-bg);
+  --color-foreground: var(--cc-ink);
+  --color-card: var(--cc-panel);
+  --color-card-foreground: var(--cc-ink);
+  --color-popover: var(--cc-panel);
+  --color-popover-foreground: var(--cc-ink);
+  --color-primary: var(--cc-accent);
+  --color-primary-foreground: var(--cc-accent-ink);
+  --color-secondary: var(--cc-bar);
+  --color-secondary-foreground: var(--cc-ink);
+  --color-muted: var(--cc-bar);
+  --color-muted-foreground: var(--cc-muted);
+  --color-accent-foreground: var(--cc-ink);
+  --color-destructive: var(--cc-warning);
+  --color-destructive-foreground: var(--cc-accent-ink);
+  --color-border: var(--cc-line);
+  --color-input: var(--cc-control);
+  --color-ring: var(--cc-accent);
+}

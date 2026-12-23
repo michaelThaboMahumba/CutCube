@@ -1,0 +1,94 @@
+import { useEffect } from 'react';
+import { AppShell } from '@/app/app-shell';
+import { ResizablePanel } from '@/app/shell/resizable-panel';
+import { StatusBar } from '@/app/shell/status-bar';
+import { LibraryPanel } from '@/features/library/components/library-panel';
+import { PreviewPane } from '@/features/preview/components/preview-pane';
+import { DecisionPanel } from '@/features/scenes/components/decision-panel';
+import { SceneGrid } from '@/features/scenes/components/scene-grid';
+import { TimelineArea } from '@/features/timeline/components/timeline-area';
+import { WorkspaceToolbar } from '@/features/workspace/components/workspace-toolbar';
+import { usePlaybackTicker } from '@/hooks/use-playback-ticker';
+import { buildReelClips, reelDuration } from '@/lib/reel';
+import {
+  LEFT_MAX,
+  LEFT_MIN,
+  RIGHT_MAX,
+  RIGHT_MIN,
+  useLayoutStore,
+} from '@/stores/layout';
+import { usePlaybackStore } from '@/stores/playback';
+import { useProjectStore } from '@/stores/project';
+
+export function WorkspaceView() {
+  const movieName = useProjectStore((state) => state.movieName);
+  const scenes = useProjectStore((state) => state.scenes);
+  const duration = useProjectStore((state) => state.duration);
+  const phase = useProjectStore((state) => state.phase);
+  const openExportDialog = useProjectStore((state) => state.openExportDialog);
+
+  const leftWidth = useLayoutStore((state) => state.leftWidth);
+  const rightWidth = useLayoutStore((state) => state.rightWidth);
+  const setLeftWidth = useLayoutStore((state) => state.setLeftWidth);
+  const setRightWidth = useLayoutStore((state) => state.setRightWidth);
+  const timelineMode = useLayoutStore((state) => state.timelineMode);
+  const libraryTab = useLayoutStore((state) => state.libraryTab);
+
+  const total =
+    timelineMode === 'reel' ? reelDuration(buildReelClips(scenes)) : duration;
+
+  usePlaybackTicker();
+
+  useEffect(() => {
+    usePlaybackStore.getState().setDuration(total);
+  }, [total]);
+
+  const canExport = phase === 'ready' || phase === 'exported';
+
+  return (
+    <AppShell
+      title={movieName ?? 'CutCube'}
+      subtitle={
+        movieName ? `${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}` : undefined
+      }
+      primaryAction={
+        <button
+          type="button"
+          disabled={!canExport}
+          onClick={openExportDialog}
+          className="h-7 rounded-control bg-accent px-3.5 text-[13px] font-semibold text-accent-ink outline-none hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          Export
+        </button>
+      }
+      toolbar={<WorkspaceToolbar />}
+      statusBar={<StatusBar />}
+    >
+      <div className="flex min-h-0 flex-1">
+        <ResizablePanel
+          side="left"
+          width={leftWidth}
+          min={LEFT_MIN}
+          max={LEFT_MAX}
+          onWidthChange={setLeftWidth}
+        >
+          <LibraryPanel />
+        </ResizablePanel>
+
+        {libraryTab === 'scenes' ? <SceneGrid /> : <PreviewPane />}
+
+        <ResizablePanel
+          side="right"
+          width={rightWidth}
+          min={RIGHT_MIN}
+          max={RIGHT_MAX}
+          onWidthChange={setRightWidth}
+        >
+          <DecisionPanel />
+        </ResizablePanel>
+      </div>
+
+      <TimelineArea />
+    </AppShell>
+  );
+}

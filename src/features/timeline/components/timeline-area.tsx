@@ -1,0 +1,162 @@
+import { FilmStrip, MusicNote, Microphone } from '@phosphor-icons/react';
+import type { PointerEvent } from 'react';
+import { formatTimecode } from '@/lib/format';
+import { buildReelClips, reelDuration } from '@/lib/reel';
+import { cn } from '@/lib/utils';
+import { useLayoutStore } from '@/stores/layout';
+import { usePlaybackStore } from '@/stores/playback';
+import { useProjectStore } from '@/stores/project';
+
+const TICKS = 20;
+
+interface TimelineClip {
+  id: string;
+  title: string;
+  start: number;
+  end: number;
+  selected: boolean;
+}
+
+export function TimelineArea() {
+  const scenes = useProjectStore((state) => state.scenes);
+  const duration = useProjectStore((state) => state.duration);
+  const activeSceneId = useProjectStore((state) => state.activeSceneId);
+  const selectScene = useProjectStore((state) => state.selectScene);
+  const voiceover = useProjectStore((state) => state.voiceover);
+
+  const time = usePlaybackStore((state) => state.time);
+  const seek = usePlaybackStore((state) => state.seek);
+
+  const zoom = useLayoutStore((state) => state.zoom);
+  const timelineMode = useLayoutStore((state) => state.timelineMode);
+
+  const reelClips = buildReelClips(scenes);
+  const reel = reelDuration(reelClips);
+  const total = timelineMode === 'reel' ? reel : duration;
+
+  const clips: TimelineClip[] =
+    timelineMode === 'reel'
+      ? reelClips.map((clip) => ({
+          id: clip.sceneId,
+          title: clip.title,
+          start: clip.reelStart,
+          end: clip.reelEnd,
+          selected: true,
+        }))
+      : scenes.map((scene) => ({
+          id: scene.id,
+          title: scene.title,
+          start: scene.start,
+          end: scene.end,
+          selected: scene.selected,
+        }));
+
+  const percent = (value: number) => (total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0);
+
+  const seekFromPointer = (event: PointerEvent<HTMLDivElement>) => {
+    if (total <= 0) return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    seek(((event.clientX - rect.left) / rect.width) * total);
+  };
+
+  const trackLabels = [
+    { label: 'Video', icon: FilmStrip },
+    { label: 'Narration', icon: Microphone },
+    { label: 'Music', icon: MusicNote },
+  ];
+
+  return (
+    <div className="flex h-[216px] shrink-0 flex-col border-t border-line bg-[#141613]">
+      <div className="flex min-h-0 flex-1">
+        <div className="flex w-[136px] shrink-0 flex-col border-r border-line bg-track text-[12px] text-ink/80">
+          <div className="flex h-6 items-center px-2 text-muted">Timeline</div>
+          {trackLabels.map(({ label, icon: Icon }) => (
+            <div
+              key={label}
+              className="flex h-14 items-center gap-1.5 border-b border-line px-2"
+            >
+              <Icon className="size-3.5 text-muted" />
+              {label}
+            </div>
+          ))}
+          <div className="h-6" />
+        </div>
+
+        <div className="min-w-0 flex-1 overflow-x-auto">
+          <div className="relative min-w-full" style={{ width: `${zoom * 100}%` }}>
+            <div
+              className="flex h-6 cursor-pointer items-stretch border-b border-line"
+              onPointerDown={seekFromPointer}
+            >
+              {Array.from({ length: TICKS }, (_, index) => (
+                <div
+                  key={index}
+                  className="relative flex-1 border-l border-[#3a423a] pl-1"
+                >
+                  {index % 5 === 0 && (
+                    <span className="font-mono text-[11px] leading-6 text-muted">
+                      {formatTimecode((total / TICKS) * index)}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div className="relative h-14 border-b border-line" onPointerDown={seekFromPointer}>
+              {clips.map((clip) => (
+                <button
+                  key={`${clip.id}-${clip.start}`}
+                  type="button"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onClick={() => selectScene(clip.id)}
+                  className={cn(
+                    'absolute top-1 bottom-1 overflow-hidden rounded-clip border px-1.5 text-left text-[11px]',
+                    clip.selected
+                      ? 'border-[#4f8a6a] bg-clip text-[#e6f4ea]'
+                      : 'border-[#363d35] bg-hover text-muted',
+                    clip.id === activeSceneId && 'outline outline-1 outline-accent',
+                  )}
+                  style={{
+                    left: `${percent(clip.start)}%`,
+                    width: `${Math.max(0.5, percent(clip.end) - percent(clip.start))}%`,
+                  }}
+                  title={`${clip.title} · ${formatTimecode(clip.start)}–${formatTimecode(clip.end)}`}
+                >
+                  {clip.title}
+                </button>
+              ))}
+            </div>
+
+            <div className="relative h-14 border-b border-line">
+              {voiceover.path ? (
+                <div className="absolute top-1 bottom-1 left-0 flex w-1/3 items-center rounded-clip border border-narration bg-narration px-1.5 text-[11px] text-wave">
+                  <Microphone className="mr-1 size-3" />
+                  Voiceover
+                </div>
+              ) : (
+                <span className="flex h-full items-center px-3 text-[12px] text-muted">
+                  No narration yet
+                </span>
+              )}
+            </div>
+
+            <div className="relative h-14">
+              <span className="flex h-full items-center px-3 text-[12px] text-muted">
+                No music yet
+              </span>
+            </div>
+
+            <div className="h-6" />
+
+            <div
+              className="pointer-events-none absolute inset-y-0 w-0.5 bg-accent"
+              style={{ left: `${percent(time)}%` }}
+            >
+              <div className="absolute top-0 left-1/2 size-2 -translate-x-1/2 rotate-45 bg-accent" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -22,20 +22,19 @@ export const usePlaybackStore = create<PlaybackState>((set) => ({
       duration,
       time: Math.min(state.time, duration),
     })),
-  play: () => set({ playing: true }),
+  play: () => set((state) => (state.duration > 0 ? { playing: true } : {})),
   pause: () => set({ playing: false }),
   toggle: () =>
-    set((state) => ({
-      playing: !state.playing,
-    })),
+    set((state) => (state.duration > 0 ? { playing: !state.playing } : {})),
   seek: (time) =>
     set((state) => ({
       time: Math.min(Math.max(0, time), state.duration || time),
     })),
   tick: (deltaSeconds) =>
     set((state) => {
+      if (state.duration <= 0) return {};
       const next = state.time + deltaSeconds;
-      if (state.duration > 0 && next >= state.duration) {
+      if (next >= state.duration) {
         return { time: state.duration, playing: false };
       }
       return { time: next };

@@ -7,7 +7,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
-import { usePreferencesStore, type ExportFormat, type LogLevelPreference, type ThemePreference } from '@/stores/preferences';
+import { usePreferencesStore, type ExportFormat, type LogLevelPreference } from '@/stores/preferences';
 import { useUIStore } from '@/stores/ui';
 
 const selectClass =
@@ -59,22 +59,6 @@ export function PreferencesDialog() {
         </DialogHeader>
 
         <div className="space-y-6 py-1">
-          <Section title="Appearance">
-            <Row label="Theme" description="Follow the system or force a theme.">
-              <select
-                className={selectClass}
-                value={preferences.theme}
-                onChange={(event) =>
-                  void setPreference('theme', event.target.value as ThemePreference)
-                }
-              >
-                <option value="dark">Dark</option>
-                <option value="light">Light</option>
-                <option value="system">System</option>
-              </select>
-            </Row>
-          </Section>
-
           <Section title="Editing">
             <Row label="Autosave" description="Save the project as you edit.">
               <Switch

@@ -2,29 +2,23 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
+import { TitleBar } from '@/app/shell/title-bar';
 import { useAppCommands } from '@/commands/use-app-commands';
 import { CommandPalette } from '@/components/command-palette';
-import { ExportDialog } from '@/components/editor/export-dialog';
-import { EditorToolbar } from '@/components/editor/editor-toolbar';
 import { PreferencesDialog } from '@/components/preferences-dialog';
-import { StatusBar } from '@/components/layout/status-bar';
-import { Titlebar } from '@/components/layout/titlebar';
-import { WorkflowSidebar } from '@/components/layout/workflow-sidebar';
 import { Toaster } from '@/components/ui/sonner';
+import { ExportDialog } from '@/features/export/components/export-dialog';
 import { useHotkeys } from '@/hooks/use-hotkeys';
 import { useMenuEvents } from '@/hooks/use-menu-events';
 import { useProjectAutosave } from '@/hooks/use-project-autosave';
-import { useTheme } from '@/hooks/use-theme';
 import { setLogLevel } from '@/lib/logger';
 import { restoreLastProject } from '@/lib/project-persistence';
 import { checkForUpdates } from '@/lib/updater';
-import { EditorScreen } from '@/screens/editor-screen';
-import { LaunchScreen } from '@/screens/launch-screen';
 import { SettingsScreen } from '@/screens/settings-screen';
 import { useAuthStore } from '@/stores/auth';
 import { usePreferencesStore } from '@/stores/preferences';
 import { useProjectStore } from '@/stores/project';
-import { useUIStore } from '@/stores/ui';
+import { WorkspaceView } from '@/views/workspace-view';
 
 const isSettingsWindow = isTauri() && getCurrentWindow().label === 'settings';
 
@@ -37,26 +31,15 @@ const queryClient = new QueryClient({
   },
 });
 
-function SettingsToolbar() {
-  return (
-    <div className="flex h-[50px] shrink-0 items-center border-b border-border bg-card px-3.5 text-[15px] text-foreground">
-      Settings
-    </div>
-  );
-}
-
 function AppShell() {
-  const view = useProjectStore((state) => state.view);
-  const leftSidebarOpen = useUIStore((state) => state.leftSidebarOpen);
   const logLevel = usePreferencesStore((state) => state.preferences.logLevel);
   const preferencesLoaded = usePreferencesStore((state) => state.loaded);
-  const openLastProject = usePreferencesStore((state) => state.preferences.openLastProject);
   const autoCheckUpdates = usePreferencesStore((state) => state.preferences.autoCheckUpdates);
+  const openLastProject = usePreferencesStore((state) => state.preferences.openLastProject);
 
   useAppCommands();
   useHotkeys();
   useMenuEvents();
-  useTheme();
   useProjectAutosave();
 
   useEffect(() => {
@@ -95,9 +78,9 @@ function AppShell() {
 
   if (isSettingsWindow) {
     return (
-      <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-        <Titlebar showMenu={false} />
-        <main className="min-h-0 flex-1">
+      <div className="flex h-screen flex-col overflow-hidden bg-app text-ink">
+        <TitleBar title="Settings" />
+        <main className="min-h-0 flex-1 overflow-hidden">
           <SettingsScreen />
         </main>
       </div>
@@ -105,26 +88,13 @@ function AppShell() {
   }
 
   return (
-    <div className="flex h-screen flex-col overflow-hidden bg-background text-foreground">
-      <Titlebar />
-      {view === 'editor' && <EditorToolbar />}
-      {view === 'settings' && <SettingsToolbar />}
-
-      <div className="flex min-h-0 flex-1">
-        {view === 'editor' && leftSidebarOpen && <WorkflowSidebar />}
-        <main className="min-w-0 flex-1">
-          {view === 'launch' && <LaunchScreen />}
-          {view === 'editor' && <EditorScreen />}
-          {view === 'settings' && <SettingsScreen />}
-        </main>
-      </div>
-
-      <StatusBar />
+    <>
+      <WorkspaceView />
       <CommandPalette />
       <PreferencesDialog />
       <ExportDialog />
       <Toaster position="bottom-right" />
-    </div>
+    </>
   );
 }
 

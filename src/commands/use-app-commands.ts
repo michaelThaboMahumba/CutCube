@@ -5,27 +5,13 @@ import { pickAndOpenMovie } from '@/lib/open-movie';
 import { openSettings } from '@/lib/settings-window';
 import { checkForUpdates } from '@/lib/updater';
 import { usePlaybackStore } from '@/stores/playback';
-import { useProjectStore, type WorkflowStep } from '@/stores/project';
+import { useProjectStore } from '@/stores/project';
 import { useUIStore } from '@/stores/ui';
 
-const STEPS: Array<{ step: WorkflowStep; title: string }> = [
-  { step: 'scenes', title: 'Go to Scenes' },
-  { step: 'trim', title: 'Go to Trim' },
-  { step: 'script', title: 'Go to Script' },
-  { step: 'voiceover', title: 'Go to Voiceover' },
-  { step: 'mix', title: 'Go to Mix' },
-  { step: 'format', title: 'Go to Format' },
-];
-
-/**
- * Registers the application commands. Ids match the native menu item ids in
- * `src-tauri/src/menu.rs`, so menus, the palette and shortcuts share one path.
- */
+/** Registers the application commands shared by the menu, palette and shortcuts. */
 export function useAppCommands() {
   const setPaletteOpen = useUIStore((state) => state.setPaletteOpen);
   const setPreferencesOpen = useUIStore((state) => state.setPreferencesOpen);
-  const toggleLeftSidebar = useUIStore((state) => state.toggleLeftSidebar);
-  const toggleRightSidebar = useUIStore((state) => state.toggleRightSidebar);
 
   useEffect(() => {
     const unregister = [
@@ -60,12 +46,6 @@ export function useAppCommands() {
             });
           }
         },
-      }),
-      registerCommand({
-        id: 'project.close',
-        title: 'Close project',
-        group: 'File',
-        run: () => useProjectStore.getState().goLaunch(),
       }),
       registerCommand({
         id: 'edit.undo',
@@ -123,28 +103,6 @@ export function useAppCommands() {
         run: () => usePlaybackStore.getState().toggle(),
       }),
       registerCommand({
-        id: 'view.toggle-left-sidebar',
-        title: 'Toggle workflow sidebar',
-        group: 'View',
-        shortcut: 'Mod+B',
-        run: toggleLeftSidebar,
-      }),
-      registerCommand({
-        id: 'view.toggle-right-sidebar',
-        title: 'Toggle step panel',
-        group: 'View',
-        shortcut: 'Mod+Shift+B',
-        run: toggleRightSidebar,
-      }),
-      ...STEPS.map(({ step, title }) =>
-        registerCommand({
-          id: `view.step.${step}`,
-          title,
-          group: 'View',
-          run: () => useProjectStore.getState().setStep(step),
-        }),
-      ),
-      registerCommand({
         id: 'app.check-updates',
         title: 'Check for updates',
         group: 'General',
@@ -161,5 +119,5 @@ export function useAppCommands() {
     ];
 
     return () => unregister.forEach((fn) => fn());
-  }, [setPaletteOpen, setPreferencesOpen, toggleLeftSidebar, toggleRightSidebar]);
+  }, [setPaletteOpen, setPreferencesOpen]);
 }

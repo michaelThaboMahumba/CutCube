@@ -1,8 +1,10 @@
 use crate::media;
+use base64::Engine;
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::process::Command;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -50,6 +52,78 @@ pub async fn open_settings_window(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn cancel_job() {
     media::request_cancel();
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ThumbnailRequest {
+    id: String,
+    time: f64,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Thumbnail {
+    id: String,
+    data_url: String,
+}
+
+/// Extracts one small frame per scene with FFmpeg and returns them as data URLs.
+#[tauri::command]
+pub async fn generate_thumbnails(
+    app: AppHandle,
+    path: String,
+    requests: Vec<ThumbnailRequest>,
+) -> Result<Vec<Thumbnail>, String> {
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("Could not find the cache folder: {error}"))?
+        .join("thumbnails");
+    fs::create_dir_all(&cache_dir)
+        .map_err(|error| format!("Could not create the thumbnail folder: {error}"))?;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let ffmpeg = media::ffmpeg_path()?;
+        let source = PathBuf::from(path);
+        let mut thumbnails = Vec::new();
+
+        for request in requests {
+            let file = cache_dir.join(format!("{}.jpg", slugify(&request.id)));
+
+            if !file.is_file() {
+                let status = Command::new(&ffmpeg)
+                    .args([
+                        "-hide_banner",
+                        "-loglevel",
+                        "error",
+                        "-ss",
+                        &format!("{:.3}", request.time.max(0.0)),
+                        "-i",
+                    ])
+                    .arg(&source)
+                    .args(["-frames:v", "1", "-vf", "scale=228:-2", "-q:v", "5", "-y"])
+                    .arg(&file)
+                    .status()
+                    .map_err(|error| format!("Could not run FFmpeg: {error}"))?;
+
+                if !status.success() {
+                    continue;
+                }
+            }
+
+            let bytes = fs::read(&file).map_err(|error| error.to_string())?;
+            let encoded = base64::engine::general_purpose::STANDARD.encode(bytes);
+            thumbnails.push(Thumbnail {
+                id: request.id,
+                data_url: format!("data:image/jpeg;base64,{encoded}"),
+            });
+        }
+
+        Ok(thumbnails)
+    })
+    .await
+    .map_err(|error| format!("Thumbnail task failed: {error}"))?
 }
 
 #[derive(Serialize)]

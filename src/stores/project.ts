@@ -80,6 +80,8 @@ interface ProjectState {
   duration: number;
   scenes: Scene[];
   activeSceneId: string | null;
+  thumbnails: Record<string, string>;
+  thumbnailsLoading: boolean;
 
   format: ExportFormat;
   exportFormat: ExportFormat;
@@ -111,9 +113,11 @@ interface ProjectState {
   selectScene: (id: string) => void;
   toggleScene: (id: string) => void;
   setSceneTrim: (id: string, trimStart: number, trimEnd: number) => void;
+  splitActiveScene: (sourceTime: number) => void;
   saveTrim: () => void;
   setSceneScript: (id: string, script: string) => void;
   saveScript: () => void;
+  loadThumbnails: () => Promise<void>;
 
   setFormat: (format: ExportFormat) => void;
   setMix: (patch: Partial<MixSettings>) => void;
@@ -198,6 +202,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   duration: 0,
   scenes: [],
   activeSceneId: null,
+  thumbnails: {},
+  thumbnailsLoading: false,
 
   format: 'vertical',
   exportFormat: 'vertical',
@@ -247,6 +253,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       duration: 0,
       scenes: [],
       activeSceneId: null,
+      thumbnails: {},
+      thumbnailsLoading: false,
       completed: {},
       loadingProgress: 5,
       analysisProgress: 0,
@@ -353,6 +361,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       status: `${scenes.length} scenes found. Pick the moments to keep.`,
     });
 
+    void get().loadThumbnails();
+
     void usePreferencesStore.getState().addRecent(path);
     logger.info('Movie analyzed', { path, scenes: scenes.length, duration });
   },
@@ -412,6 +422,43 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       status: 'Trim saved. Next: write the narration.',
     })),
 
+  splitActiveScene: (sourceTime) =>
+    set((state) => {
+      const scene = state.scenes.find((entry) => entry.id === state.activeSceneId);
+      if (!scene) return { status: 'Select a scene first.' };
+      if (sourceTime <= scene.trimStart + 0.5 || sourceTime >= scene.trimEnd - 0.5) {
+        return { status: 'Move the playhead inside the selected scene to split it.' };
+      }
+
+      const index = state.scenes.findIndex((entry) => entry.id === scene.id);
+      const first: Scene = {
+        ...scene,
+        id: `${scene.id}-a`,
+        title: `${scene.title} (1)`,
+        end: sourceTime,
+        trimEnd: sourceTime,
+      };
+      const second: Scene = {
+        ...scene,
+        id: `${scene.id}-b`,
+        title: `${scene.title} (2)`,
+        start: sourceTime,
+        trimStart: sourceTime,
+      };
+      const scenes = [...state.scenes];
+      scenes.splice(index, 1, first, second);
+
+      const thumbnail = state.thumbnails[scene.id];
+      return {
+        scenes,
+        activeSceneId: second.id,
+        status: 'Scene split.',
+        thumbnails: thumbnail
+          ? { ...state.thumbnails, [first.id]: thumbnail, [second.id]: thumbnail }
+          : state.thumbnails,
+      };
+    }),
+
   setSceneScript: (id, script) =>
     set((state) => ({
       scenes: state.scenes.map((scene) => (scene.id === id ? { ...scene, script } : scene)),
@@ -423,6 +470,37 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       activeStep: 'voiceover',
       status: 'Script saved. Next: voiceover.',
     })),
+
+  loadThumbnails: async () => {
+    const { moviePath, scenes, thumbnails } = get();
+    if (!moviePath || !isTauri()) return;
+
+    const requests = scenes
+      .filter((scene) => !thumbnails[scene.id])
+      .map((scene) => ({
+        id: scene.id,
+        time: (scene.trimStart + scene.trimEnd) / 2,
+      }));
+    if (requests.length === 0) return;
+
+    set({ thumbnailsLoading: true });
+    try {
+      const result = await invoke<Array<{ id: string; dataUrl: string }>>('generate_thumbnails', {
+        path: moviePath,
+        requests,
+      });
+      set((state) => ({
+        thumbnails: {
+          ...state.thumbnails,
+          ...Object.fromEntries(result.map((thumb) => [thumb.id, thumb.dataUrl])),
+        },
+        thumbnailsLoading: false,
+      }));
+    } catch (error) {
+      logger.warn('Could not generate thumbnails', { error: String(error) });
+      set({ thumbnailsLoading: false });
+    }
+  },
 
   setFormat: (format) => set({ format }),
 
