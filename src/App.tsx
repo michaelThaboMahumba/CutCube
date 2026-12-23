@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect } from 'react';
+import { AboutDialog } from '@/app/dialogs/about-dialog';
+import { BugReportDialog } from '@/app/dialogs/bug-report-dialog';
 import { TitleBar } from '@/app/shell/title-bar';
 import { useAppCommands } from '@/commands/use-app-commands';
 import { CommandPalette } from '@/components/command-palette';
@@ -84,6 +86,8 @@ function AppShell() {
         <main className="min-h-0 flex-1 overflow-hidden">
           <SettingsScreen />
         </main>
+        <AboutDialog />
+        <BugReportDialog />
       </div>
     );
   }
@@ -94,6 +98,8 @@ function AppShell() {
       <CommandPalette />
       <PreferencesDialog />
       <ExportDialog />
+      <AboutDialog />
+      <BugReportDialog />
       <Toaster position="bottom-right" />
     </>
   );

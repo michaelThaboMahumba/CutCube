@@ -65,6 +65,7 @@ pub fn run() {
             commands::movie_info,
             commands::detect_scenes,
             commands::generate_thumbnails,
+            commands::recent_logs,
             commands::cancel_job,
             commands::export_project,
             commands::export_reel,

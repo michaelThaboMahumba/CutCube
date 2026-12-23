@@ -1,92 +1,91 @@
-import { Minus, Square, X } from '@phosphor-icons/react';
-import { getCurrentWindow } from '@tauri-apps/api/window';
+import {
+  ArrowsClockwise,
+  Bug,
+  ChatCircle,
+  DotsThreeCircle,
+  Gear,
+  Info,
+  Lifebuoy,
+  Minus,
+  SlidersHorizontal,
+  Sparkle,
+  Square,
+  X,
+} from '@phosphor-icons/react';
 import { isTauri } from '@tauri-apps/api/core';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import type { ReactNode } from 'react';
+import { IconButton } from '@/components/shared/controls';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { IconButton } from '@/components/shared/controls';
-import { formatShortcut, runCommand } from '@/lib/commands';
+import { runCommand } from '@/lib/commands';
 
-interface MenuEntry {
+interface AppMenuEntry {
   type?: 'separator';
   id?: string;
   label?: string;
-  shortcut?: string;
+  icon?: ReactNode;
 }
 
-interface MenuDefinition {
-  label: string;
-  items: MenuEntry[];
-}
-
-const MENUS: MenuDefinition[] = [
+const APP_MENU: AppMenuEntry[] = [
   {
-    label: 'File',
-    items: [
-      { id: 'movie.open', label: 'Open movie…', shortcut: 'Mod+O' },
-      { id: 'export.open', label: 'Export reel…', shortcut: 'Mod+E' },
-      { type: 'separator' },
-      { id: 'project.new', label: 'New project', shortcut: 'Mod+N' },
-      { id: 'app.preferences', label: 'Preferences…', shortcut: 'Mod+,' },
-    ],
+    id: 'app.check-updates',
+    label: 'Check for updates',
+    icon: <ArrowsClockwise className="size-4" />,
   },
   {
-    label: 'Edit',
-    items: [
-      { id: 'edit.undo', label: 'Undo', shortcut: 'Mod+Z' },
-      { id: 'edit.redo', label: 'Redo', shortcut: 'Mod+Shift+Z' },
-    ],
+    id: 'app.whats-new',
+    label: 'Release notes',
+    icon: <Sparkle className="size-4" />,
   },
+  { id: 'app.about', label: 'About us', icon: <Info className="size-4" /> },
+  { type: 'separator' },
   {
-    label: 'View',
-    items: [
-      { id: 'app.command-palette', label: 'Command palette…', shortcut: 'Mod+K' },
-      { id: 'playback.toggle', label: 'Play / pause', shortcut: 'Space' },
-      { type: 'separator' },
-      { id: 'app.settings', label: 'Settings' },
-    ],
+    id: 'app.send-feedback',
+    label: 'Send feedback',
+    icon: <ChatCircle className="size-4" />,
   },
+  { id: 'app.report-bug', label: 'Report a bug…', icon: <Bug className="size-4" /> },
   {
-    label: 'Help',
-    items: [
-      { id: 'app.check-updates', label: 'Check for updates' },
-      { id: 'app.test-notification', label: 'Send test notification' },
-      { type: 'separator' },
-      { id: 'app.about', label: 'About CutCube' },
-    ],
+    id: 'app.contact-support',
+    label: 'Contact support',
+    icon: <Lifebuoy className="size-4" />,
+  },
+  { type: 'separator' },
+  { id: 'app.settings', label: 'Settings', icon: <Gear className="size-4" /> },
+  {
+    id: 'app.preferences',
+    label: 'Preferences…',
+    icon: <SlidersHorizontal className="size-4" />,
   },
 ];
 
 export function AppMenu() {
   return (
-    <nav aria-label="Application menu" className="flex items-center gap-0.5">
-      {MENUS.map((menu) => (
-        <DropdownMenu key={menu.label}>
-          <DropdownMenuTrigger className="h-6 rounded-control px-2 text-[13px] text-ink/80 outline-none hover:bg-hover data-[state=open]:bg-active data-[state=open]:text-ink">
-            {menu.label}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-56">
-            {menu.items.map((item, index) =>
-              item.type === 'separator' ? (
-                <DropdownMenuSeparator key={`separator-${index}`} />
-              ) : (
-                <DropdownMenuItem key={item.id} onSelect={() => item.id && runCommand(item.id)}>
-                  {item.label}
-                  {item.shortcut && (
-                    <DropdownMenuShortcut>{formatShortcut(item.shortcut)}</DropdownMenuShortcut>
-                  )}
-                </DropdownMenuItem>
-              ),
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ))}
-    </nav>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <IconButton label="Menu">
+          <DotsThreeCircle className="size-4" weight="bold" />
+        </IconButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="min-w-56">
+        {APP_MENU.map((item, index) =>
+          item.type === 'separator' ? (
+            <DropdownMenuSeparator key={`separator-${index}`} />
+          ) : (
+            <DropdownMenuItem key={item.id} onSelect={() => item.id && runCommand(item.id)}>
+              {item.icon}
+              {item.label}
+            </DropdownMenuItem>
+          ),
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -116,7 +115,7 @@ function WindowControls() {
 interface TitleBarProps {
   title: string;
   subtitle?: string;
-  primaryAction?: React.ReactNode;
+  primaryAction?: ReactNode;
 }
 
 export function TitleBar({ title, subtitle, primaryAction }: TitleBarProps) {

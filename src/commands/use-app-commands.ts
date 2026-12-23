@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
 import { registerCommand } from '@/lib/commands';
+import { APP_ISSUES_URL, APP_NEW_ISSUE_URL, APP_RELEASES_URL } from '@/lib/app-info';
+import { openExternal } from '@/lib/links';
 import { notify } from '@/lib/notifications';
 import { pickAndOpenMovie } from '@/lib/open-movie';
 import { openSettings } from '@/lib/settings-window';
@@ -12,6 +14,8 @@ import { useUIStore } from '@/stores/ui';
 export function useAppCommands() {
   const setPaletteOpen = useUIStore((state) => state.setPaletteOpen);
   const setPreferencesOpen = useUIStore((state) => state.setPreferencesOpen);
+  const setAboutOpen = useUIStore((state) => state.setAboutOpen);
+  const setBugReportOpen = useUIStore((state) => state.setBugReportOpen);
 
   useEffect(() => {
     const unregister = [
@@ -91,8 +95,36 @@ export function useAppCommands() {
         id: 'app.about',
         title: 'About CutCube',
         group: 'General',
+        run: () => setAboutOpen(true),
+      }),
+      registerCommand({
+        id: 'app.whats-new',
+        title: 'Release notes',
+        group: 'General',
         run: () => {
-          void openSettings();
+          void openExternal(APP_RELEASES_URL);
+        },
+      }),
+      registerCommand({
+        id: 'app.send-feedback',
+        title: 'Send feedback',
+        group: 'General',
+        run: () => {
+          void openExternal(`${APP_NEW_ISSUE_URL}?title=${encodeURIComponent('Feedback')}`);
+        },
+      }),
+      registerCommand({
+        id: 'app.report-bug',
+        title: 'Report a bug',
+        group: 'General',
+        run: () => setBugReportOpen(true),
+      }),
+      registerCommand({
+        id: 'app.contact-support',
+        title: 'Contact support',
+        group: 'General',
+        run: () => {
+          void openExternal(APP_ISSUES_URL);
         },
       }),
       registerCommand({
@@ -119,5 +151,5 @@ export function useAppCommands() {
     ];
 
     return () => unregister.forEach((fn) => fn());
-  }, [setPaletteOpen, setPreferencesOpen]);
+  }, [setAboutOpen, setBugReportOpen, setPaletteOpen, setPreferencesOpen]);
 }

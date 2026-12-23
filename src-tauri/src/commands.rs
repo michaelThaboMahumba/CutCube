@@ -54,6 +54,45 @@ pub fn cancel_job() {
     media::request_cancel();
 }
 
+/// Returns the most recent log lines for bug reports.
+#[tauri::command]
+pub fn recent_logs(app: AppHandle) -> Result<String, String> {
+    let dir = app
+        .path()
+        .app_log_dir()
+        .map_err(|error| format!("Could not find the log folder: {error}"))?;
+
+    let mut files: Vec<(SystemTime, PathBuf)> = fs::read_dir(&dir)
+        .map_err(|error| format!("Could not read the log folder: {error}"))?
+        .filter_map(|entry| entry.ok())
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file())
+        .filter_map(|path| {
+            fs::metadata(&path)
+                .ok()
+                .and_then(|metadata| metadata.modified().ok())
+                .map(|modified| (modified, path))
+        })
+        .collect();
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+
+    let (_, path) = files
+        .last()
+        .ok_or_else(|| "No log files yet.".to_string())?;
+    let content = fs::read_to_string(path)
+        .map_err(|error| format!("Could not read the log file: {error}"))?;
+
+    Ok(content
+        .lines()
+        .rev()
+        .take(200)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .rev()
+        .collect::<Vec<_>>()
+        .join("\n"))
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ThumbnailRequest {

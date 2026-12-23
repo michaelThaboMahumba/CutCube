@@ -25,3 +25,14 @@ export function getPlatform(): AppPlatform {
         : 'other';
   return cached;
 }
+
+export function platformLabel() {
+  const platform = getPlatform();
+  return platform === 'macos'
+    ? 'macOS'
+    : platform === 'windows'
+      ? 'Windows'
+      : platform === 'linux'
+        ? 'Linux'
+        : 'Desktop';
+}
