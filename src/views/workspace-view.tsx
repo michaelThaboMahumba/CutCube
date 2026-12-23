@@ -3,6 +3,9 @@ import { AppShell } from '@/app/app-shell';
 import { ResizablePanel } from '@/app/shell/resizable-panel';
 import { StatusBar } from '@/app/shell/status-bar';
 import { LibraryPanel } from '@/features/library/components/library-panel';
+import { FormatPanel } from '@/features/format/components/format-panel';
+import { MixPanel } from '@/features/mix/components/mix-panel';
+import { NarrationView } from '@/features/narration/components/narration-view';
 import { PreviewPane } from '@/features/preview/components/preview-pane';
 import { DecisionPanel } from '@/features/scenes/components/decision-panel';
 import { SceneGrid } from '@/features/scenes/components/scene-grid';
@@ -76,7 +79,13 @@ export function WorkspaceView() {
           <LibraryPanel />
         </ResizablePanel>
 
-        {centerMode === 'scenes' ? <SceneGrid /> : <PreviewPane />}
+        {centerMode === 'scenes' ? (
+          <SceneGrid />
+        ) : centerMode === 'narration' ? (
+          <NarrationView />
+        ) : (
+          <PreviewPane />
+        )}
 
         <ResizablePanel
           side="right"
@@ -85,7 +94,15 @@ export function WorkspaceView() {
           max={RIGHT_MAX}
           onWidthChange={setRightWidth}
         >
-          {centerMode === 'trim' ? <TrimPanel /> : <DecisionPanel />}
+          {centerMode === 'trim' ? (
+            <TrimPanel />
+          ) : centerMode === 'mix' ? (
+            <MixPanel />
+          ) : centerMode === 'format' ? (
+            <FormatPanel />
+          ) : (
+            <DecisionPanel />
+          )}
         </ResizablePanel>
       </div>
 

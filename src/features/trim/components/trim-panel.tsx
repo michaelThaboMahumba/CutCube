@@ -52,9 +52,16 @@ export function TrimPanel() {
         <button
           type="button"
           onClick={() => setCenterMode('scenes')}
-          className="h-7 w-full rounded-control bg-accent text-[13px] font-semibold text-accent-ink hover:brightness-105"
+          className="h-7 w-full rounded-control border border-control bg-hover text-[13px] hover:bg-active"
         >
           Done
+        </button>
+        <button
+          type="button"
+          onClick={() => setCenterMode('narration')}
+          className="h-7 w-full rounded-control border border-control bg-hover text-[13px] hover:bg-active"
+        >
+          Continue to Narration
         </button>
         <button
           type="button"

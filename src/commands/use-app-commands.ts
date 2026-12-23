@@ -7,6 +7,7 @@ import { pickAndOpenMovie } from '@/lib/open-movie';
 import { openSettings } from '@/lib/settings-window';
 import { checkForUpdates } from '@/lib/updater';
 import { usePlaybackStore } from '@/stores/playback';
+import { useLayoutStore } from '@/stores/layout';
 import { useProjectStore } from '@/stores/project';
 import { useUIStore } from '@/stores/ui';
 
@@ -133,6 +134,27 @@ export function useAppCommands() {
         group: 'View',
         shortcut: 'Space',
         run: () => usePlaybackStore.getState().toggle(),
+      }),
+      registerCommand({
+        id: 'view.narration',
+        title: 'Go to Narration',
+        group: 'View',
+        shortcut: 'Mod+Alt+3',
+        run: () => useLayoutStore.getState().setCenterMode('narration'),
+      }),
+      registerCommand({
+        id: 'view.mix',
+        title: 'Go to Mix',
+        group: 'View',
+        shortcut: 'Mod+Alt+4',
+        run: () => useLayoutStore.getState().setCenterMode('mix'),
+      }),
+      registerCommand({
+        id: 'view.format',
+        title: 'Go to Format',
+        group: 'View',
+        shortcut: 'Mod+Alt+5',
+        run: () => useLayoutStore.getState().setCenterMode('format'),
       }),
       registerCommand({
         id: 'app.check-updates',

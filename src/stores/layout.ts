@@ -8,7 +8,7 @@ export const RIGHT_MAX = 480;
 
 type LibraryTab = 'videos' | 'scenes';
 type TimelineMode = 'source' | 'reel';
-type CenterMode = 'preview' | 'scenes' | 'trim';
+type CenterMode = 'preview' | 'scenes' | 'trim' | 'narration' | 'mix' | 'format';
 
 interface LayoutState {
   leftWidth: number;
