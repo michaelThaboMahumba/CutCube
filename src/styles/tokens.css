@@ -14,6 +14,7 @@
   --cc-narration: #27465a;
   --cc-narration-wave: #7fb7d9;
   --cc-warning: #e3b866;
+  --cc-danger: #e07a6a;
 
   /* Interaction shades used by the reference stylesheet. */
   --cc-hover: #252a24;
@@ -38,6 +39,7 @@
   --color-narration: var(--cc-narration);
   --color-wave: var(--cc-narration-wave);
   --color-warning: var(--cc-warning);
+  --color-danger: var(--cc-danger);
   --color-hover: var(--cc-hover);
   --color-active: var(--cc-active);
   --color-track: var(--cc-track);
@@ -62,7 +64,7 @@
   --color-muted: var(--cc-bar);
   --color-muted-foreground: var(--cc-muted);
   --color-accent-foreground: var(--cc-ink);
-  --color-destructive: var(--cc-warning);
+  --color-destructive: var(--cc-danger);
   --color-destructive-foreground: var(--cc-accent-ink);
   --color-border: var(--cc-line);
   --color-input: var(--cc-control);

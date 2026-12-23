@@ -7,6 +7,7 @@ import { useAppCommands } from '@/commands/use-app-commands';
 import { CommandPalette } from '@/components/command-palette';
 import { PreferencesDialog } from '@/components/preferences-dialog';
 import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { ExportDialog } from '@/features/export/components/export-dialog';
 import { useHotkeys } from '@/hooks/use-hotkeys';
 import { useMenuEvents } from '@/hooks/use-menu-events';
@@ -101,7 +102,9 @@ function AppShell() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <AppShell />
+      <TooltipProvider>
+        <AppShell />
+      </TooltipProvider>
     </QueryClientProvider>
   );
 }

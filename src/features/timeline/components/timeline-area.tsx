@@ -1,7 +1,7 @@
 import { FilmStrip, MusicNote, Microphone } from '@phosphor-icons/react';
-import type { PointerEvent } from 'react';
+import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatTimecode } from '@/lib/format';
-import { buildReelClips, reelDuration } from '@/lib/reel';
+import { buildReelClips, reelDuration, sourceTimeAt } from '@/lib/reel';
 import { cn } from '@/lib/utils';
 import { useLayoutStore } from '@/stores/layout';
 import { usePlaybackStore } from '@/stores/playback';
@@ -22,6 +22,7 @@ export function TimelineArea() {
   const duration = useProjectStore((state) => state.duration);
   const activeSceneId = useProjectStore((state) => state.activeSceneId);
   const selectScene = useProjectStore((state) => state.selectScene);
+  const setSceneTrim = useProjectStore((state) => state.setSceneTrim);
   const voiceover = useProjectStore((state) => state.voiceover);
 
   const time = usePlaybackStore((state) => state.time);
@@ -29,6 +30,9 @@ export function TimelineArea() {
 
   const zoom = useLayoutStore((state) => state.zoom);
   const timelineMode = useLayoutStore((state) => state.timelineMode);
+  const centerMode = useLayoutStore((state) => state.centerMode);
+
+  const dragEdge = useRef<'start' | 'end' | null>(null);
 
   const reelClips = buildReelClips(scenes);
   const reel = reelDuration(reelClips);
@@ -52,6 +56,46 @@ export function TimelineArea() {
         }));
 
   const percent = (value: number) => (total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0);
+
+  const activeClip = clips.find((clip) => clip.id === activeSceneId);
+
+  const startHandleDrag = (edge: 'start' | 'end') => (event: PointerEvent<HTMLDivElement>) => {
+    event.stopPropagation();
+    dragEdge.current = edge;
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const moveHandle = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragEdge.current) return;
+    const track = event.currentTarget.parentElement;
+    if (!track) return;
+
+    const rect = track.getBoundingClientRect();
+    const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+    const timelineTime = ratio * total;
+    const sourceTime = timelineMode === 'reel' ? sourceTimeAt(reelClips, timelineTime) : timelineTime;
+    const active = scenes.find((scene) => scene.id === activeSceneId);
+
+    if (sourceTime === null || !active) return;
+    if (dragEdge.current === 'start') setSceneTrim(active.id, sourceTime, active.trimEnd);
+    else setSceneTrim(active.id, active.trimStart, sourceTime);
+  };
+
+  const stopHandleDrag = () => {
+    dragEdge.current = null;
+  };
+
+  const nudgeHandle = (edge: 'start' | 'end') => (event: KeyboardEvent<HTMLDivElement>) => {
+    const active = scenes.find((scene) => scene.id === activeSceneId);
+    if (!active) return;
+
+    const delta = event.key === 'ArrowLeft' ? -1 : event.key === 'ArrowRight' ? 1 : 0;
+    if (delta === 0) return;
+    event.preventDefault();
+
+    if (edge === 'start') setSceneTrim(active.id, active.trimStart + delta, active.trimEnd);
+    else setSceneTrim(active.id, active.trimStart, active.trimEnd + delta);
+  };
 
   const seekFromPointer = (event: PointerEvent<HTMLDivElement>) => {
     if (total <= 0) return;
@@ -125,6 +169,41 @@ export function TimelineArea() {
                   {clip.title}
                 </button>
               ))}
+
+              {centerMode === 'trim' && activeClip && (
+                <>
+                  <div
+                    role="slider"
+                    aria-label="Trim start"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(total)}
+                    aria-valuenow={Math.round(activeClip.start)}
+                    tabIndex={0}
+                    onPointerDown={startHandleDrag('start')}
+                    onPointerMove={moveHandle}
+                    onPointerUp={stopHandleDrag}
+                    onPointerCancel={stopHandleDrag}
+                    onKeyDown={nudgeHandle('start')}
+                    className="absolute top-1 bottom-1 z-20 w-2 cursor-ew-resize rounded-sm bg-bar ring-1 ring-accent"
+                    style={{ left: `calc(${percent(activeClip.start)}% - 4px)` }}
+                  />
+                  <div
+                    role="slider"
+                    aria-label="Trim end"
+                    aria-valuemin={0}
+                    aria-valuemax={Math.round(total)}
+                    aria-valuenow={Math.round(activeClip.end)}
+                    tabIndex={0}
+                    onPointerDown={startHandleDrag('end')}
+                    onPointerMove={moveHandle}
+                    onPointerUp={stopHandleDrag}
+                    onPointerCancel={stopHandleDrag}
+                    onKeyDown={nudgeHandle('end')}
+                    className="absolute top-1 bottom-1 z-20 w-2 cursor-ew-resize rounded-sm bg-bar ring-1 ring-accent"
+                    style={{ left: `calc(${percent(activeClip.end)}% - 4px)` }}
+                  />
+                </>
+              )}
             </div>
 
             <div className="relative h-14 border-b border-line">

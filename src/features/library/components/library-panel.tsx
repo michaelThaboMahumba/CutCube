@@ -46,19 +46,26 @@ export function LibraryPanel() {
   const loadingProgress = useProjectStore((state) => state.loadingProgress);
   const activeSceneId = useProjectStore((state) => state.activeSceneId);
   const selectScene = useProjectStore((state) => state.selectScene);
+  const setCenterMode = useLayoutStore((state) => state.setCenterMode);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="flex h-8 shrink-0 items-stretch border-b border-line">
         <LibraryTab
           active={tab === 'videos'}
-          onClick={() => setTab('videos')}
+          onClick={() => {
+            setTab('videos');
+            setCenterMode('preview');
+          }}
           label="Videos"
           count={moviePath ? 1 : 0}
         />
         <LibraryTab
           active={tab === 'scenes'}
-          onClick={() => setTab('scenes')}
+          onClick={() => {
+            setTab('scenes');
+            setCenterMode('scenes');
+          }}
           label="Scenes"
           count={scenes.length}
         />

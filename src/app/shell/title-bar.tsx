@@ -1,4 +1,4 @@
-import { List, Minus, Square, X } from '@phosphor-icons/react';
+import { Minus, Square, X } from '@phosphor-icons/react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauri } from '@tauri-apps/api/core';
 import {
@@ -7,9 +7,6 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { IconButton } from '@/components/shared/controls';
@@ -67,34 +64,29 @@ const MENUS: MenuDefinition[] = [
 
 export function AppMenu() {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <IconButton label="Menu">
-          <List className="size-4" />
-        </IconButton>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="min-w-52">
-        {MENUS.map((menu) => (
-          <DropdownMenuSub key={menu.label}>
-            <DropdownMenuSubTrigger>{menu.label}</DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="min-w-56">
-              {menu.items.map((item, index) =>
-                item.type === 'separator' ? (
-                  <DropdownMenuSeparator key={`separator-${index}`} />
-                ) : (
-                  <DropdownMenuItem key={item.id} onSelect={() => item.id && runCommand(item.id)}>
-                    {item.label}
-                    {item.shortcut && (
-                      <DropdownMenuShortcut>{formatShortcut(item.shortcut)}</DropdownMenuShortcut>
-                    )}
-                  </DropdownMenuItem>
-                ),
-              )}
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
-        ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <nav aria-label="Application menu" className="flex items-center gap-0.5">
+      {MENUS.map((menu) => (
+        <DropdownMenu key={menu.label}>
+          <DropdownMenuTrigger className="h-6 rounded-control px-2 text-[13px] text-ink/80 outline-none hover:bg-hover data-[state=open]:bg-active data-[state=open]:text-ink">
+            {menu.label}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start" className="min-w-56">
+            {menu.items.map((item, index) =>
+              item.type === 'separator' ? (
+                <DropdownMenuSeparator key={`separator-${index}`} />
+              ) : (
+                <DropdownMenuItem key={item.id} onSelect={() => item.id && runCommand(item.id)}>
+                  {item.label}
+                  {item.shortcut && (
+                    <DropdownMenuShortcut>{formatShortcut(item.shortcut)}</DropdownMenuShortcut>
+                  )}
+                </DropdownMenuItem>
+              ),
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      ))}
+    </nav>
   );
 }
 

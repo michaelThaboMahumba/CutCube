@@ -8,6 +8,7 @@ export const RIGHT_MAX = 480;
 
 type LibraryTab = 'videos' | 'scenes';
 type TimelineMode = 'source' | 'reel';
+type CenterMode = 'preview' | 'scenes' | 'trim';
 
 interface LayoutState {
   leftWidth: number;
@@ -16,6 +17,7 @@ interface LayoutState {
   zoom: number;
   libraryTab: LibraryTab;
   timelineMode: TimelineMode;
+  centerMode: CenterMode;
   setLeftWidth: (width: number) => void;
   setRightWidth: (width: number) => void;
   toggleSnapping: () => void;
@@ -23,6 +25,7 @@ interface LayoutState {
   zoomOut: () => void;
   setLibraryTab: (tab: LibraryTab) => void;
   setTimelineMode: (mode: TimelineMode) => void;
+  setCenterMode: (mode: CenterMode) => void;
 }
 
 export const useLayoutStore = create<LayoutState>()(
@@ -34,6 +37,7 @@ export const useLayoutStore = create<LayoutState>()(
       zoom: 1,
       libraryTab: 'videos',
       timelineMode: 'reel',
+      centerMode: 'preview',
       setLeftWidth: (leftWidth) => set({ leftWidth }),
       setRightWidth: (rightWidth) => set({ rightWidth }),
       toggleSnapping: () => set((state) => ({ snapping: !state.snapping })),
@@ -41,6 +45,7 @@ export const useLayoutStore = create<LayoutState>()(
       zoomOut: () => set((state) => ({ zoom: Math.max(1, state.zoom - 1) })),
       setLibraryTab: (libraryTab) => set({ libraryTab }),
       setTimelineMode: (timelineMode) => set({ timelineMode }),
+      setCenterMode: (centerMode) => set({ centerMode }),
     }),
     { name: 'cutcube.layout' },
   ),

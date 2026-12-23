@@ -6,6 +6,7 @@ import { LibraryPanel } from '@/features/library/components/library-panel';
 import { PreviewPane } from '@/features/preview/components/preview-pane';
 import { DecisionPanel } from '@/features/scenes/components/decision-panel';
 import { SceneGrid } from '@/features/scenes/components/scene-grid';
+import { TrimPanel } from '@/features/trim/components/trim-panel';
 import { TimelineArea } from '@/features/timeline/components/timeline-area';
 import { WorkspaceToolbar } from '@/features/workspace/components/workspace-toolbar';
 import { usePlaybackTicker } from '@/hooks/use-playback-ticker';
@@ -32,7 +33,7 @@ export function WorkspaceView() {
   const setLeftWidth = useLayoutStore((state) => state.setLeftWidth);
   const setRightWidth = useLayoutStore((state) => state.setRightWidth);
   const timelineMode = useLayoutStore((state) => state.timelineMode);
-  const libraryTab = useLayoutStore((state) => state.libraryTab);
+  const centerMode = useLayoutStore((state) => state.centerMode);
 
   const total =
     timelineMode === 'reel' ? reelDuration(buildReelClips(scenes)) : duration;
@@ -75,7 +76,7 @@ export function WorkspaceView() {
           <LibraryPanel />
         </ResizablePanel>
 
-        {libraryTab === 'scenes' ? <SceneGrid /> : <PreviewPane />}
+        {centerMode === 'scenes' ? <SceneGrid /> : <PreviewPane />}
 
         <ResizablePanel
           side="right"
@@ -84,7 +85,7 @@ export function WorkspaceView() {
           max={RIGHT_MAX}
           onWidthChange={setRightWidth}
         >
-          <DecisionPanel />
+          {centerMode === 'trim' ? <TrimPanel /> : <DecisionPanel />}
         </ResizablePanel>
       </div>
 

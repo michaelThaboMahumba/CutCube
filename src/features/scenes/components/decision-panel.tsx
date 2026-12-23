@@ -1,43 +1,8 @@
-import { formatPrecise, formatTimecode } from '@/lib/format';
+import { Scissors } from '@phosphor-icons/react';
+import { TimeField } from '@/components/shared/time-field';
+import { formatTimecode } from '@/lib/format';
 import { useLayoutStore } from '@/stores/layout';
 import { useProjectStore } from '@/stores/project';
-
-function NudgeRow({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  onChange: (value: number) => void;
-}) {
-  return (
-    <div>
-      <div className="text-muted">{label}</div>
-      <div className="mt-1 flex items-center gap-1">
-        <span className="flex h-7 flex-1 items-center rounded-control border border-control bg-bar px-2 font-mono text-[12px]">
-          {formatPrecise(value)}
-        </span>
-        <button
-          type="button"
-          onClick={() => onChange(value - 1)}
-          aria-label={`${label} minus one second`}
-          className="h-7 rounded-control border border-control bg-hover px-2 text-[13px] hover:bg-active"
-        >
-          −
-        </button>
-        <button
-          type="button"
-          onClick={() => onChange(value + 1)}
-          aria-label={`${label} plus one second`}
-          className="h-7 rounded-control border border-control bg-hover px-2 text-[13px] hover:bg-active"
-        >
-          +
-        </button>
-      </div>
-    </div>
-  );
-}
 
 export function DecisionPanel() {
   const scenes = useProjectStore((state) => state.scenes);
@@ -46,6 +11,8 @@ export function DecisionPanel() {
   const setSceneTrim = useProjectStore((state) => state.setSceneTrim);
   const setSceneScript = useProjectStore((state) => state.setSceneScript);
   const setLibraryTab = useLayoutStore((state) => state.setLibraryTab);
+  const setCenterMode = useLayoutStore((state) => state.setCenterMode);
+  const setTimelineMode = useLayoutStore((state) => state.setTimelineMode);
 
   const active = scenes.find((scene) => scene.id === activeSceneId);
 
@@ -59,7 +26,10 @@ export function DecisionPanel() {
         <div className="px-3 pt-3">
           <button
             type="button"
-            onClick={() => setLibraryTab('scenes')}
+            onClick={() => {
+              setLibraryTab('scenes');
+              setCenterMode('scenes');
+            }}
             className="h-7 w-full rounded-control border border-control bg-hover text-[13px] hover:bg-active"
           >
             Open Scenes
@@ -89,16 +59,28 @@ export function DecisionPanel() {
           />
         </label>
 
-        <NudgeRow
+        <TimeField
           label="Start"
           value={active.trimStart}
           onChange={(value) => setSceneTrim(active.id, value, active.trimEnd)}
         />
-        <NudgeRow
+        <TimeField
           label="End"
           value={active.trimEnd}
           onChange={(value) => setSceneTrim(active.id, active.trimStart, value)}
         />
+
+        <button
+          type="button"
+          onClick={() => {
+            setCenterMode('trim');
+            setTimelineMode('source');
+          }}
+          className="flex h-7 w-full items-center justify-center gap-1.5 rounded-control border border-control bg-hover text-[13px] hover:bg-active"
+        >
+          <Scissors className="size-3.5" />
+          Trim on the timeline
+        </button>
 
         <div>
           <div className="mb-1 text-muted">Narration</div>
@@ -111,8 +93,7 @@ export function DecisionPanel() {
         </div>
 
         <div className="text-[12px] leading-relaxed text-muted">
-          {active.selected ? 'This scene is in the reel.' : 'This scene is excluded from the reel.'}{' '}
-          Spoken length updates as you type in the Narration screen.
+          {active.selected ? 'This scene is in the reel.' : 'This scene is excluded from the reel.'}
         </div>
       </div>
     </div>
