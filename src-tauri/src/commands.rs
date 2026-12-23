@@ -55,6 +55,70 @@ pub fn cancel_job() {
 }
 
 /// Returns the most recent log lines for bug reports.
+const VIDEO_EXTENSIONS: [&str; 6] = ["mp4", "mov", "mkv", "webm", "avi", "m4v"];
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScannedVideo {
+    path: String,
+    name: String,
+    size_bytes: u64,
+}
+
+#[tauri::command]
+pub fn scan_videos(folder: String) -> Result<Vec<ScannedVideo>, String> {
+    let root = PathBuf::from(&folder);
+    if !root.is_dir() {
+        return Err("Choose a folder to scan.".into());
+    }
+
+    let mut found = Vec::new();
+    collect_videos(&root, &mut found, 0)?;
+    found.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(found)
+}
+
+fn collect_videos(dir: &Path, out: &mut Vec<ScannedVideo>, depth: usize) -> Result<(), String> {
+    if depth > 6 {
+        return Ok(());
+    }
+
+    let entries =
+        fs::read_dir(dir).map_err(|error| format!("Could not read {}: {error}", dir.display()))?;
+
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.is_dir() {
+            collect_videos(&path, out, depth + 1)?;
+            continue;
+        }
+
+        let extension = path
+            .extension()
+            .and_then(|value| value.to_str())
+            .unwrap_or_default()
+            .to_lowercase();
+        if !VIDEO_EXTENSIONS.contains(&extension.as_str()) {
+            continue;
+        }
+
+        let Ok(metadata) = fs::metadata(&path) else {
+            continue;
+        };
+        out.push(ScannedVideo {
+            path: path.to_string_lossy().to_string(),
+            name: path
+                .file_name()
+                .and_then(|value| value.to_str())
+                .unwrap_or("video")
+                .to_string(),
+            size_bytes: metadata.len(),
+        });
+    }
+
+    Ok(())
+}
+
 #[tauri::command]
 pub fn recent_logs(app: AppHandle) -> Result<String, String> {
     let dir = app
@@ -618,6 +682,24 @@ mod tests {
         let parsed = read_mp4_duration(&file_path).unwrap();
         let expected = duration as f64 / timescale as f64;
         prop_assert_eq!(parsed, Some(expected));
+    }
+
+    #[test]
+    fn scans_a_folder_for_videos() {
+        let dir = std::env::temp_dir().join(format!("cutcube-scan-test-{}", std::process::id()));
+        let nested = dir.join("season");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(dir.join("a.mp4"), b"x").unwrap();
+        fs::write(dir.join("notes.txt"), b"x").unwrap();
+        fs::write(nested.join("b.MKV"), b"xx").unwrap();
+
+        let found = scan_videos(dir.to_string_lossy().to_string()).unwrap();
+        assert_eq!(found.len(), 2);
+        assert_eq!(found[0].name, "a.mp4");
+        assert_eq!(found[1].name, "b.MKV");
+        assert_eq!(found[0].size_bytes, 1);
+
+        fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

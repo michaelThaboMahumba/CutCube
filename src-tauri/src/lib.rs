@@ -64,6 +64,7 @@ pub fn run() {
             commands::app_info,
             commands::movie_info,
             commands::detect_scenes,
+            commands::scan_videos,
             commands::generate_thumbnails,
             commands::recent_logs,
             commands::save_voiceover,
