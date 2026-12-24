@@ -241,6 +241,7 @@ Keep documentation tracked.
 docs/
 
 *.md
+!src/content/release-notes.md
 
 ==========================================
 

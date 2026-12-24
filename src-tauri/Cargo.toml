@@ -1,6 +1,6 @@
 [package]
 name = "cutcube"
-version = "0.3.1"
+version = "0.3.2"
 description = "Turn movies into narrated reels"
 authors = ["CutCube"]
 edition = "2021"
