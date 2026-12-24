@@ -1,5 +1,7 @@
+mod cache;
 mod commands;
 mod media;
+mod project_store;
 #[cfg(target_os = "macos")]
 mod menu;
 
@@ -65,14 +67,19 @@ pub fn run() {
             commands::movie_info,
             commands::detect_scenes,
             commands::scan_videos,
+            commands::prepare_project,
             commands::generate_thumbnails,
             commands::recent_logs,
             commands::save_voiceover,
             commands::import_voiceover,
             commands::cancel_job,
+            commands::project_save,
+            commands::project_load,
+            commands::project_clear,
             commands::export_project,
             commands::export_reel,
-            commands::open_settings_window
+            commands::open_settings_window,
+            commands::open_release_notes_window
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

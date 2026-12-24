@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { AppShell } from '@/app/app-shell';
 import { ResizablePanel } from '@/app/shell/resizable-panel';
 import { StatusBar } from '@/app/shell/status-bar';
@@ -22,12 +22,17 @@ import {
   useLayoutStore,
 } from '@/stores/layout';
 import { usePlaybackStore } from '@/stores/playback';
-import { useProjectStore } from '@/stores/project';
+import { scenesForAsset } from '@/features/library/model/scene-filter';
+import { activeAsset, useProjectStore } from '@/stores/project';
 
 export function WorkspaceView() {
-  const movieName = useProjectStore((state) => state.movieName);
+  const asset = useProjectStore(activeAsset);
   const scenes = useProjectStore((state) => state.scenes);
-  const duration = useProjectStore((state) => state.duration);
+  const activeAssetId = useProjectStore((state) => state.activeAssetId);
+  const keptScenes = useMemo(
+    () => scenesForAsset(scenes, activeAssetId),
+    [scenes, activeAssetId],
+  );
   const phase = useProjectStore((state) => state.phase);
   const openExportDialog = useProjectStore((state) => state.openExportDialog);
 
@@ -38,8 +43,13 @@ export function WorkspaceView() {
   const timelineMode = useLayoutStore((state) => state.timelineMode);
   const centerMode = useLayoutStore((state) => state.centerMode);
 
-  const total =
-    timelineMode === 'reel' ? reelDuration(buildReelClips(scenes)) : duration;
+  const total = useMemo(
+    () =>
+      timelineMode === 'reel'
+        ? reelDuration(buildReelClips(scenes))
+        : (asset?.durationSeconds ?? 0),
+    [timelineMode, scenes, asset?.durationSeconds],
+  );
 
   usePlaybackTicker();
 
@@ -51,9 +61,11 @@ export function WorkspaceView() {
 
   return (
     <AppShell
-      title={movieName ?? 'CutCube'}
+      title={asset?.name ?? 'CutCube'}
       subtitle={
-        movieName ? `${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}` : undefined
+        keptScenes.length > 0
+          ? `${keptScenes.length} ${keptScenes.length === 1 ? 'scene' : 'scenes'}`
+          : undefined
       }
       primaryAction={
         <button

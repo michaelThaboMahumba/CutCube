@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
-import { supabase } from '@/lib/supabase';
+import { getSupabase } from '@/lib/supabase';
 
 interface AuthState {
   session: Session | null;
@@ -16,13 +16,16 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   ready: false,
 
   init: async () => {
-    if (!supabase || get().ready) return;
+    if (get().ready) return;
+    const supabase = await getSupabase();
+    if (!supabase) return;
     const { data } = await supabase.auth.getSession();
     set({ session: data.session, ready: true });
     supabase.auth.onAuthStateChange((_event, session) => set({ session }));
   },
 
   continueAnonymously: async () => {
+    const supabase = await getSupabase();
     if (!supabase) return;
     const { data, error } = await supabase.auth.signInAnonymously();
     if (error) throw error;
@@ -30,6 +33,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   sendMagicLink: async (email) => {
+    const supabase = await getSupabase();
     if (!supabase) return 'Sign-in isn’t available in this build.';
     const { error } = await supabase.auth.signInWithOtp({
       email,
@@ -39,6 +43,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    const supabase = await getSupabase();
     await supabase?.auth.signOut();
     set({ session: null });
   },

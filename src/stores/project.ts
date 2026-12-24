@@ -5,6 +5,14 @@ import { open } from '@tauri-apps/plugin-dialog';
 import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
 import { baseName, clamp } from '@/lib/format';
+import {
+  createMediaAsset,
+  isAssetBusy,
+  isVideoPath,
+  type MediaAsset,
+} from '@/features/library/model/media-asset';
+import { scenesForAsset } from '@/features/library/model/scene-filter';
+import { rememberProjectRoot } from '@/lib/project-root';
 import { usePreferencesStore } from '@/stores/preferences';
 import { usePlaybackStore } from '@/stores/playback';
 
@@ -23,6 +31,7 @@ export type ExportFormat = 'vertical' | 'horizontal';
 
 export interface Scene {
   id: string;
+  assetId: string;
   title: string;
   start: number;
   end: number;
@@ -58,6 +67,12 @@ interface MovieInfo {
   fps?: number;
 }
 
+interface ScannedVideo {
+  path: string;
+  name: string;
+  sizeBytes: number;
+}
+
 interface SceneCut {
   start: number;
   end: number;
@@ -75,10 +90,11 @@ interface ProjectState {
   activeStep: WorkflowStep;
   completed: Partial<Record<WorkflowStep, boolean>>;
 
-  moviePath: string | null;
-  movieName: string | null;
-  movieSize: number;
-  duration: number;
+  assets: MediaAsset[];
+  activeAssetId: string | null;
+  /** Folder that owns this project, with its hidden workspace inside. */
+  projectRoot: string | null;
+  projectExportsDir: string | null;
   scenes: Scene[];
   activeSceneId: string | null;
   thumbnails: Record<string, string>;
@@ -89,14 +105,11 @@ interface ProjectState {
   mix: MixSettings;
   voiceover: VoiceoverState;
 
-  loadingProgress: number;
-  analysisProgress: number;
   exportProgress: number;
   exportPath: string | null;
   exportVideoPath: string | null;
   exportWarning: string | null;
   exportRun: number;
-  analysisRun: number;
   saveState: 'saved' | 'saving' | 'failed';
   saveError: string | null;
   lastSavedAt: number | null;
@@ -107,6 +120,13 @@ interface ProjectState {
   setView: (view: AppView) => void;
   setStep: (step: WorkflowStep) => void;
   openMovie: (path: string) => Promise<void>;
+  openVideos: (paths: string[]) => Promise<void>;
+  setProject: (root: string, exportsDir: string) => void;
+  analyzeAsset: (id: string) => Promise<void>;
+  verifyAssets: () => Promise<void>;
+  selectAsset: (id: string) => void;
+  retryAsset: (id: string) => Promise<void>;
+  resumeAnalysis: () => void;
   newProject: () => void;
   goLaunch: () => void;
   goSettings: () => void;
@@ -118,7 +138,7 @@ interface ProjectState {
   saveTrim: () => void;
   setSceneScript: (id: string, script: string) => void;
   saveScript: () => void;
-  loadThumbnails: () => Promise<void>;
+  loadThumbnails: (sceneIds?: string[]) => Promise<void>;
 
   setFormat: (format: ExportFormat) => void;
   setMix: (patch: Partial<MixSettings>) => void;
@@ -149,7 +169,8 @@ const STEP_STATUS: Record<WorkflowStep, string> = {
   format: 'Format: choose how the reel is cropped.',
 };
 
-const SCENE_TITLES = [  'Opening',
+const SCENE_TITLES = [
+  'Opening',
   'The setup',
   'Vault break-in',
   'Double cross',
@@ -169,9 +190,10 @@ function sceneTitle(index: number, count: number) {
   return SCENE_TITLES[index % SCENE_TITLES.length];
 }
 
-function sceneFromCut(cut: SceneCut, index: number, count: number): Scene {
+function sceneFromCut(cut: SceneCut, index: number, count: number, assetId: string): Scene {
   return {
-    id: `scene-${index + 1}`,
+    id: `${assetId}-s${index + 1}`,
+    assetId,
     title: sceneTitle(index, count),
     start: cut.start,
     end: cut.end,
@@ -182,13 +204,45 @@ function sceneFromCut(cut: SceneCut, index: number, count: number): Scene {
   };
 }
 
-function buildFallbackScenes(duration: number): Scene[] {
+function buildFallbackScenes(duration: number, assetId: string): Scene[] {
   const count = clamp(Math.round(duration / 300), 5, 12);
   return Array.from({ length: count }, (_, index) => {
     const start = (duration / count) * index;
     const end = (duration / count) * (index + 1);
-    return sceneFromCut({ start, end }, index, count);
+    return sceneFromCut({ start, end }, index, count, assetId);
   });
+}
+
+function patchAsset(assets: MediaAsset[], id: string, patch: Partial<MediaAsset>): MediaAsset[] {
+  return assets.map((asset) => (asset.id === id ? { ...asset, ...patch } : asset));
+}
+
+// Analysis runs one video at a time: the scene detector reports progress
+// globally, so only the running video may consume those events.
+let analysisQueue: Promise<void> = Promise.resolve();
+let runningAssetId: string | null = null;
+const assetRuns = new Map<string, number>();
+
+function bumpAssetRun(id: string): number {
+  const run = (assetRuns.get(id) ?? 0) + 1;
+  assetRuns.set(id, run);
+  return run;
+}
+
+function currentAssetRun(id: string): number {
+  return assetRuns.get(id) ?? 0;
+}
+
+function enqueueAnalysis(id: string) {
+  analysisQueue = analysisQueue.then(
+    () => useProjectStore.getState().analyzeAsset(id),
+    () => useProjectStore.getState().analyzeAsset(id),
+  );
+}
+
+/** The asset shown in the preview and used as the default export source. */
+export function activeAsset(state: ProjectState): MediaAsset | null {
+  return state.assets.find((asset) => asset.id === state.activeAssetId) ?? null;
 }
 
 export const useProjectStore = create<ProjectState>((set, get) => ({
@@ -197,10 +251,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   activeStep: 'scenes',
   completed: {},
 
-  moviePath: null,
-  movieName: null,
-  movieSize: 0,
-  duration: 0,
+  assets: [],
+  activeAssetId: null,
+  projectRoot: null,
+  projectExportsDir: null,
   scenes: [],
   activeSceneId: null,
   thumbnails: {},
@@ -211,26 +265,23 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   mix: { narration: 80, movie: 35, music: 20, ducking: true },
   voiceover: { recorded: false, path: null, generated: false, durationSeconds: 0 },
 
-  loadingProgress: 0,
-  analysisProgress: 0,
   exportProgress: 0,
   exportPath: null,
   exportVideoPath: null,
   exportWarning: null,
   exportRun: 0,
-  analysisRun: 0,
   saveState: 'saved',
   saveError: null,
   lastSavedAt: null,
   error: null,
-  status: 'Ready. No movie loaded.',
+  status: 'Ready. No videos loaded.',
   exportDialogOpen: false,
 
   setView: (view) => set({ view }),
 
   setStep: (step) => {
     if (step !== 'scenes' && get().scenes.length === 0) {
-      set({ status: 'Open a movie first.' });
+      set({ status: 'Open a video first.' });
       return;
     }
     set((state) => ({
@@ -241,144 +292,263 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   openMovie: async (path) => {
-    const name = baseName(path);
-    const run = get().analysisRun + 1;
-    usePlaybackStore.getState().reset();
-    set({
-      view: 'editor',
-      phase: 'loading',
-      activeStep: 'scenes',
-      moviePath: path,
-      movieName: name,
-      movieSize: 0,
-      duration: 0,
-      scenes: [],
-      activeSceneId: null,
-      thumbnails: {},
-      thumbnailsLoading: false,
-      completed: {},
-      loadingProgress: 5,
-      analysisProgress: 0,
-      analysisRun: run,
-      exportProgress: 0,
-      exportPath: null,
-      exportVideoPath: null,
-      exportWarning: null,
-      error: null,
-      status: `Reading ${name}`,
-    });
+    await get().openVideos([path]);
+  },
 
-    try {
-      if (isTauri()) {
-        const info = await invoke<MovieInfo>('movie_info', { path });
-        if (get().analysisRun !== run) return;
-        set({
-          movieSize: info.sizeBytes,
-          duration: info.durationSeconds ?? 0,
-        });
-      } else {
-        await delay(400);
+  openVideos: async (paths) => {
+    const expanded: string[] = [];
+    for (const path of paths) {
+      if (isVideoPath(path)) {
+        expanded.push(path);
+        continue;
       }
-    } catch (error) {
-      if (get().analysisRun !== run) return;
-      logger.error('Could not read movie', { error: String(error), path });
-      set({
-        phase: 'error',
-        error: `Could not open ${name}.`,
-        status: 'Could not open file',
-      });
+      if (!isTauri()) continue;
+      try {
+        const found = await invoke<ScannedVideo[]>('scan_videos', { folder: path });
+        expanded.push(...found.map((video) => video.path));
+      } catch (error) {
+        logger.warn('Could not scan folder', { error: String(error), path });
+      }
+    }
+
+    const known = new Set(get().assets.map((asset) => asset.path));
+    const fresh: MediaAsset[] = [];
+    for (const path of expanded) {
+      if (known.has(path)) continue;
+      known.add(path);
+      fresh.push(createMediaAsset({ path }));
+    }
+
+    if (fresh.length === 0) {
+      if (expanded.length > 0) set({ status: 'Those videos are already in the library.' });
       return;
     }
 
-    for (let progress = 10; progress <= 100; progress += 10) {
-      await delay(70);
-      if (get().analysisRun !== run) return;
-      set({ loadingProgress: progress });
-    }
-
-    const duration = get().duration || 108 * 60;
-    set({ duration, phase: 'analyzing', analysisProgress: 2, status: 'Finding scenes' });
-
-    let scenes: Scene[] = [];
-
-    if (isTauri()) {
-      let unlisten: (() => void) | undefined;
-      try {
-        unlisten = await listen<number>('analysis-progress', (event) => {
-          if (get().analysisRun !== run) return;
-          const progress = Math.max(2, Math.min(99, Math.round(event.payload)));
-          set({
-            analysisProgress: progress,
-            status: `Finding scenes. ${progress}%`,
-          });
-        });
-        const cuts = await invoke<SceneCut[]>('detect_scenes', { path });
-        if (get().analysisRun !== run) return;
-        scenes = cuts.map((cut, index) => sceneFromCut(cut, index, cuts.length));
-      } catch (error) {
-        if (get().analysisRun !== run) return;
-        const message = String(error);
-        logger.error('Scene detection failed', { error: message, path });
-        if (message.toLowerCase().includes('cancel')) {
-          set({
-            phase: 'cancelled',
-            status: 'Scene detection cancelled.',
-          });
-          return;
-        }
-        set({
-          phase: 'error',
-          error: `Could not analyze ${name}. ${message}`,
-          status: 'Scene detection failed',
-        });
-        return;
-      } finally {
-        unlisten?.();
-      }
-    } else {
-      const fallback = buildFallbackScenes(duration);
-      for (let index = 0; index < fallback.length; index += 1) {
-        await delay(160);
-        if (get().analysisRun !== run) return;
-        scenes = [...scenes, fallback[index]];
-        set({
-          scenes: [...scenes],
-          analysisProgress: Math.round(((index + 1) / fallback.length) * 100),
-        });
-      }
-    }
-
-    if (get().analysisRun !== run) return;
-
-    if (scenes.length === 0) {
-      scenes = [sceneFromCut({ start: 0, end: duration }, 0, 1)];
-    }
-
-    set({
-      phase: 'ready',
-      scenes,
-      activeSceneId: scenes[0]?.id ?? null,
-      analysisProgress: 100,
-      status: `${scenes.length} scenes found. Pick the moments to keep.`,
+    set((state) => {
+      const activeAssetId = state.activeAssetId ?? fresh[0].id;
+      const firstScene = scenesForAsset(state.scenes, activeAssetId)[0];
+      return {
+        view: 'editor',
+        assets: [...state.assets, ...fresh],
+        activeAssetId,
+        activeSceneId: state.activeSceneId ?? firstScene?.id ?? null,
+        phase: 'analyzing',
+        error: null,
+        status:
+          fresh.length === 1 ? `Added ${fresh[0].name}` : `Added ${fresh.length} videos`,
+      };
     });
 
-    void get().loadThumbnails();
+    if (get().scenes.length === 0) usePlaybackStore.getState().reset();
 
-    void usePreferencesStore.getState().addRecent(path);
-    logger.info('Movie analyzed', { path, scenes: scenes.length, duration });
+    // Read lengths up front so queued videos show a timecode, not just
+    // "Waiting". Scene detection stays in the one-at-a-time queue.
+    if (isTauri()) {
+      for (const asset of fresh) {
+        void invoke<MovieInfo>('movie_info', { path: asset.path })
+          .then((info) =>
+            set((state) => ({
+              assets: patchAsset(state.assets, asset.id, {
+                name: info.name,
+                sizeBytes: info.sizeBytes,
+                durationSeconds: info.durationSeconds ?? 0,
+              }),
+            })),
+          )
+          .catch(() => {});
+      }
+    }
+
+    if (fresh[0]) void usePreferencesStore.getState().addRecent(fresh[0].path);
+    for (const asset of fresh) {
+      enqueueAnalysis(asset.id);
+    }
+  },
+
+  setProject: (root, exportsDir) => {
+    get().newProject();
+    set({
+      projectRoot: root,
+      projectExportsDir: exportsDir,
+      status: `Opened ${baseName(root)}.`,
+    });
+    rememberProjectRoot(root);
+  },
+
+  analyzeAsset: async (id) => {
+    const asset = get().assets.find((entry) => entry.id === id);
+    if (!asset) return;
+
+    const run = bumpAssetRun(id);
+    runningAssetId = id;
+    set((state) => ({
+      assets: patchAsset(state.assets, id, { status: 'reading', progress: 2, error: null }),
+      phase: 'analyzing',
+      status: `Reading ${asset.name}`,
+    }));
+
+    try {
+      if (isTauri()) {
+        const info = await invoke<MovieInfo>('movie_info', { path: asset.path });
+        if (currentAssetRun(id) !== run) return;
+
+        set((state) => ({
+          assets: patchAsset(state.assets, id, {
+            name: info.name,
+            sizeBytes: info.sizeBytes,
+            durationSeconds: info.durationSeconds ?? 0,
+            width: info.width ?? 0,
+            height: info.height ?? 0,
+            status: 'finding',
+            progress: 5,
+          }),
+        }));
+
+        const unlisten = await listen<number>('analysis-progress', (event) => {
+          if (runningAssetId !== id || currentAssetRun(id) !== run) return;
+          const progress = Math.max(5, Math.min(99, Math.round(event.payload)));
+          set((state) => ({
+            assets: patchAsset(state.assets, id, { progress }),
+            status: `Finding scenes in ${asset.name}. ${progress}%`,
+          }));
+        });
+
+        try {
+          const cuts = await invoke<SceneCut[]>('detect_scenes', { path: asset.path });
+          if (currentAssetRun(id) !== run) return;
+
+          const current = get().assets.find((entry) => entry.id === id);
+          const duration = current?.durationSeconds ?? 0;
+          const scenes =
+            cuts.length > 0
+              ? cuts.map((cut, index) => sceneFromCut(cut, index, cuts.length, id))
+              : [sceneFromCut({ start: 0, end: duration }, 0, 1, id)];
+
+          set((state) => ({
+            scenes: [...state.scenes.filter((scene) => scene.assetId !== id), ...scenes],
+            assets: patchAsset(state.assets, id, {
+              status: 'ready',
+              progress: 100,
+              sceneCount: scenes.length,
+            }),
+            activeSceneId:
+              state.activeAssetId === id ? (scenes[0]?.id ?? null) : state.activeSceneId,
+            status: `${current?.name ?? asset.name}: ${scenes.length} scenes found.`,
+          }));
+        } finally {
+          unlisten();
+        }
+      } else {
+        const fallbackDuration = asset.durationSeconds || 108 * 60;
+        const fallback = buildFallbackScenes(fallbackDuration, id);
+        for (let index = 0; index < fallback.length; index += 1) {
+          await delay(120);
+          if (currentAssetRun(id) !== run) return;
+          set((state) => ({
+            assets: patchAsset(state.assets, id, {
+              durationSeconds: fallbackDuration,
+              progress: Math.round(((index + 1) / fallback.length) * 100),
+            }),
+            scenes: [
+              ...state.scenes.filter((scene) => scene.assetId !== id),
+              ...fallback.slice(0, index + 1),
+            ],
+          }));
+        }
+        if (currentAssetRun(id) !== run) return;
+        set((state) => ({
+          assets: patchAsset(state.assets, id, {
+            status: 'ready',
+            progress: 100,
+            sceneCount: fallback.length,
+          }),
+          status: `${asset.name}: ${fallback.length} scenes found.`,
+        }));
+      }
+    } catch (error) {
+      if (currentAssetRun(id) !== run) return;
+      const message = String(error);
+      if (message.toLowerCase().includes('cancel')) {
+        set((state) => ({
+          assets: patchAsset(state.assets, id, { status: 'cancelled', progress: 0 }),
+          status: 'Scene detection cancelled.',
+        }));
+      } else {
+        logger.error('Scene detection failed', { error: message, path: asset.path });
+        set((state) => ({
+          assets: patchAsset(state.assets, id, {
+            status: 'error',
+            progress: 0,
+            error: message,
+          }),
+          status: `Could not read ${asset.name}.`,
+        }));
+      }
+    } finally {
+      if (runningAssetId === id) runningAssetId = null;
+      const state = get();
+      if (state.phase === 'analyzing' && !state.assets.some(isAssetBusy)) {
+        set({ phase: state.scenes.length > 0 ? 'ready' : 'empty' });
+      }
+    }
+  },
+
+  verifyAssets: async () => {
+    if (!isTauri()) return;
+    for (const asset of get().assets) {
+      try {
+        await invoke('movie_info', { path: asset.path });
+      } catch {
+        set((state) => ({
+          assets: patchAsset(state.assets, asset.id, {
+            status: 'error',
+            error: 'The video file is missing.',
+          }),
+        }));
+      }
+    }
+  },
+
+  selectAsset: (id) => {
+    const asset = get().assets.find((entry) => entry.id === id);
+    if (!asset) return;
+    const scenes = scenesForAsset(get().scenes, id);
+    usePlaybackStore.getState().reset();
+    set({
+      activeAssetId: id,
+      activeSceneId: scenes[0]?.id ?? null,
+      status: `${asset.name}: ${scenes.length} ${scenes.length === 1 ? 'scene' : 'scenes'}.`,
+    });
+  },
+
+  retryAsset: async (id) => {
+    const asset = get().assets.find((entry) => entry.id === id);
+    if (!asset) return;
+    set((state) => ({
+      assets: patchAsset(state.assets, id, { status: 'waiting', progress: 0, error: null }),
+      status: `Trying ${asset.name} again.`,
+    }));
+    enqueueAnalysis(id);
+  },
+
+  resumeAnalysis: () => {
+    for (const asset of get().assets) {
+      if (asset.status === 'waiting') enqueueAnalysis(asset.id);
+    }
   },
 
   newProject: () => {
     usePlaybackStore.getState().reset();
+    rememberProjectRoot(null);
     set({
       view: 'editor',
       phase: 'empty',
       activeStep: 'scenes',
       completed: {},
-      moviePath: null,
-      movieName: null,
-      movieSize: 0,
-      duration: 0,
+      assets: [],
+      activeAssetId: null,
+      projectRoot: null,
+      projectExportsDir: null,
       scenes: [],
       activeSceneId: null,
       error: null,
@@ -386,7 +556,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       exportVideoPath: null,
       exportWarning: null,
       exportProgress: 0,
-      status: 'New project. Open a movie to begin.',
+      status: 'New project. Open a video to begin.',
     });
   },
 
@@ -472,33 +642,41 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       status: 'Script saved. Next: voiceover.',
     })),
 
-  loadThumbnails: async () => {
-    const { moviePath, scenes, thumbnails } = get();
-    if (!moviePath || !isTauri()) return;
+  loadThumbnails: async (sceneIds) => {
+    const asset = activeAsset(get());
+    const { scenes, thumbnails } = get();
+    if (!asset || !isTauri()) return;
 
-    const requests = scenes
+    const wanted = sceneIds ? new Set(sceneIds) : null;
+    const requests = scenesForAsset(scenes, asset.id)
       .filter((scene) => !thumbnails[scene.id])
+      .filter((scene) => !wanted || wanted.has(scene.id))
       .map((scene) => ({
         id: scene.id,
         time: (scene.trimStart + scene.trimEnd) / 2,
       }));
     if (requests.length === 0) return;
 
+    // Small batches keep the UI responsive while FFmpeg works through them.
+    const BATCH_SIZE = 12;
     set({ thumbnailsLoading: true });
     try {
-      const result = await invoke<Array<{ id: string; dataUrl: string }>>('generate_thumbnails', {
-        path: moviePath,
-        requests,
-      });
-      set((state) => ({
-        thumbnails: {
-          ...state.thumbnails,
-          ...Object.fromEntries(result.map((thumb) => [thumb.id, thumb.dataUrl])),
-        },
-        thumbnailsLoading: false,
-      }));
+      for (let index = 0; index < requests.length; index += BATCH_SIZE) {
+        const batch = requests.slice(index, index + BATCH_SIZE);
+        const result = await invoke<Array<{ id: string; path: string }>>(
+          'generate_thumbnails',
+          { path: asset.path, requests: batch, root: get().projectRoot },
+        );
+        set((state) => ({
+          thumbnails: {
+            ...state.thumbnails,
+            ...Object.fromEntries(result.map((thumb) => [thumb.id, thumb.path])),
+          },
+        }));
+      }
     } catch (error) {
       logger.warn('Could not generate thumbnails', { error: String(error) });
+    } finally {
       set({ thumbnailsLoading: false });
     }
   },
@@ -523,7 +701,8 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   closeExportDialog: () => set({ exportDialogOpen: false }),
 
   startExport: async (format) => {
-    const selectedScenes = get().scenes.filter((scene) => scene.selected);
+    const state = get();
+    const selectedScenes = state.scenes.filter((scene) => scene.selected);
     if (selectedScenes.length === 0) {
       await notify({
         title: 'Nothing to export',
@@ -533,6 +712,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       return;
     }
 
+    const active = activeAsset(state) ?? state.assets[0];
+    const pathForAsset = (assetId: string) =>
+      state.assets.find((asset) => asset.id === assetId)?.path ?? active?.path ?? '';
+
     let destination: string | null = null;
 
     if (isTauri()) {
@@ -540,7 +723,10 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         directory: true,
         multiple: false,
         title: 'Choose where to save the project',
-        defaultPath: usePreferencesStore.getState().preferences.exportFolder ?? undefined,
+        defaultPath:
+          (state.projectRoot
+            ? state.projectExportsDir
+            : usePreferencesStore.getState().preferences.exportFolder) ?? undefined,
       });
       if (typeof directory !== 'string') {
         set({ exportDialogOpen: false, status: 'Export cancelled.' });
@@ -579,12 +765,11 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       let warning: string | null = null;
 
       if (destination) {
-        const state = get();
         const result = await invoke<ExportResult>('export_reel', {
           destination,
           payload: {
-            projectName: state.movieName?.replace(/\.[^.]+$/, '') ?? 'Untitled reel',
-            moviePath: state.moviePath,
+            projectName: active?.name.replace(/\.[^.]+$/, '') ?? 'Untitled reel',
+            moviePath: active?.path ?? null,
             format,
             script: selectedScenes.map((scene) => scene.script).join('\n\n'),
             mix: state.mix,
@@ -595,6 +780,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
               start: scene.trimStart,
               end: scene.trimEnd,
               script: scene.script,
+              sourcePath: pathForAsset(scene.assetId),
             })),
           },
         });
@@ -659,6 +845,9 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   },
 
   cancelAnalysis: async () => {
+    const id = runningAssetId;
+    if (!id) return;
+    bumpAssetRun(id);
     if (isTauri()) {
       try {
         await invoke('cancel_job');
@@ -667,16 +856,14 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       }
     }
     set((state) => ({
-      analysisRun: state.analysisRun + 1,
-      analysisProgress: 0,
-      phase: state.scenes.length > 0 ? 'ready' : 'cancelled',
+      assets: patchAsset(state.assets, id, { status: 'cancelled', progress: 0 }),
       status: 'Scene detection cancelled.',
     }));
   },
 
   retryAnalysis: async () => {
-    const path = get().moviePath;
-    if (path) await get().openMovie(path);
+    const id = get().activeAssetId;
+    if (id) await get().retryAsset(id);
   },
 
   setSaveState: (saveState, saveError = null) =>
@@ -695,14 +882,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
 
   resetEditor: () => {
     usePlaybackStore.getState().reset();
-    set((state) => ({
+    rememberProjectRoot(null);
+    set({
       phase: 'empty',
       activeStep: 'scenes',
       completed: {},
-      moviePath: null,
-      movieName: null,
-      movieSize: 0,
-      duration: 0,
+      assets: [],
+      activeAssetId: null,
+      projectRoot: null,
+      projectExportsDir: null,
       scenes: [],
       activeSceneId: null,
       error: null,
@@ -710,8 +898,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
       exportVideoPath: null,
       exportWarning: null,
       exportProgress: 0,
-      analysisRun: state.analysisRun + 1,
-      status: 'Ready. No movie loaded.',
-    }));
+      status: 'Ready. No videos loaded.',
+    });
   },
 }));

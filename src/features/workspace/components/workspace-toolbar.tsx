@@ -5,6 +5,7 @@ import {
   MagnifyingGlassPlus,
   Scissors,
 } from '@phosphor-icons/react';
+import { useMemo } from 'react';
 import { ToolBar } from '@/app/shell/tool-bar';
 import { IconButton, Separator } from '@/components/shared/controls';
 import { formatTimecode } from '@/lib/format';
@@ -25,13 +26,13 @@ export function WorkspaceToolbar() {
 
   const scenes = useProjectStore((state) => state.scenes);
   const splitActiveScene = useProjectStore((state) => state.splitActiveScene);
-  const time = usePlaybackStore((state) => state.time);
 
-  const clips = buildReelClips(scenes);
-  const reel = reelDuration(clips);
+  const clips = useMemo(() => buildReelClips(scenes), [scenes]);
+  const reel = useMemo(() => reelDuration(clips), [clips]);
   const targetProgress = Math.min(100, (reel / TARGET_SECONDS) * 100);
 
   const splitAtPlayhead = () => {
+    const time = usePlaybackStore.getState().time;
     const sourceTime = timelineMode === 'reel' ? sourceTimeAt(clips, time) : time;
     if (sourceTime === null) {
       useProjectStore.setState({ status: 'Nothing to split yet.' });

@@ -1,44 +1,76 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { invoke, isTauri } from '@tauri-apps/api/core';
+import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import { useEffect } from 'react';
-import { AboutDialog } from '@/app/dialogs/about-dialog';
-import { BugReportDialog } from '@/app/dialogs/bug-report-dialog';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { TitleBar } from '@/app/shell/title-bar';
 import { useAppCommands } from '@/commands/use-app-commands';
-import { CommandPalette } from '@/components/command-palette';
-import { PreferencesDialog } from '@/components/preferences-dialog';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
-import { ExportDialog } from '@/features/export/components/export-dialog';
 import { useHotkeys } from '@/hooks/use-hotkeys';
 import { useMenuEvents } from '@/hooks/use-menu-events';
 import { useProjectAutosave } from '@/hooks/use-project-autosave';
 import { setLogLevel } from '@/lib/logger';
 import { restoreLastProject } from '@/lib/project-persistence';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { checkForUpdates } from '@/lib/updater';
-import { SettingsScreen } from '@/screens/settings-screen';
 import { useAuthStore } from '@/stores/auth';
 import { usePreferencesStore } from '@/stores/preferences';
 import { useProjectStore } from '@/stores/project';
-import { WorkspaceView } from '@/views/workspace-view';
+import { useUIStore } from '@/stores/ui';
+
+// Surfaces that are not needed for the first paint load on demand.
+const WorkspaceView = lazy(() =>
+  import('@/views/workspace-view').then((module) => ({ default: module.WorkspaceView })),
+);
+const LaunchView = lazy(() =>
+  import('@/views/launch-view').then((module) => ({ default: module.LaunchView })),
+);
+const SettingsScreen = lazy(() =>
+  import('@/screens/settings-screen').then((module) => ({ default: module.SettingsScreen })),
+);
+const ReleaseNotesScreen = lazy(() =>
+  import('@/screens/release-notes-screen').then((module) => ({ default: module.ReleaseNotesScreen })),
+);
+const CommandPalette = lazy(() =>
+  import('@/components/command-palette').then((module) => ({ default: module.CommandPalette })),
+);
+const PreferencesDialog = lazy(() =>
+  import('@/components/preferences-dialog').then((module) => ({
+    default: module.PreferencesDialog,
+  })),
+);
+const ExportDialog = lazy(() =>
+  import('@/features/export/components/export-dialog').then((module) => ({
+    default: module.ExportDialog,
+  })),
+);
+const AboutDialog = lazy(() =>
+  import('@/app/dialogs/about-dialog').then((module) => ({ default: module.AboutDialog })),
+);
+const BugReportDialog = lazy(() =>
+  import('@/app/dialogs/bug-report-dialog').then((module) => ({ default: module.BugReportDialog })),
+);
 
 const isSettingsWindow = isTauri() && getCurrentWindow().label === 'settings';
+const isReleaseNotesWindow = isTauri() && getCurrentWindow().label === 'release-notes';
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 30_000,
-      refetchOnWindowFocus: false,
-    },
-  },
-});
+/** App-coloured placeholder so no white frame flashes before a chunk loads. */
+function ShellFallback() {
+  return <div className="h-screen bg-app" />;
+}
 
 function AppShell() {
   const logLevel = usePreferencesStore((state) => state.preferences.logLevel);
   const preferencesLoaded = usePreferencesStore((state) => state.loaded);
   const autoCheckUpdates = usePreferencesStore((state) => state.preferences.autoCheckUpdates);
   const openLastProject = usePreferencesStore((state) => state.preferences.openLastProject);
+  const hasProject = useProjectStore((state) => state.assets.length > 0);
+  const [startupReady, setStartupReady] = useState(isSettingsWindow || isReleaseNotesWindow);
+
+  const paletteOpen = useUIStore((state) => state.paletteOpen);
+  const preferencesOpen = useUIStore((state) => state.preferencesOpen);
+  const aboutOpen = useUIStore((state) => state.aboutOpen);
+  const bugReportOpen = useUIStore((state) => state.bugReportOpen);
+  const exportDialogOpen = useProjectStore((state) => state.exportDialogOpen);
 
   useAppCommands();
   useHotkeys();
@@ -47,7 +79,7 @@ function AppShell() {
 
   useEffect(() => {
     void usePreferencesStore.getState().load();
-    void useAuthStore.getState().init();
+    if (isSupabaseConfigured) void useAuthStore.getState().init();
   }, []);
 
   useEffect(() => {
@@ -63,20 +95,40 @@ function AppShell() {
   }, [preferencesLoaded, autoCheckUpdates]);
 
   useEffect(() => {
-    if (isSettingsWindow || !preferencesLoaded || !openLastProject) return;
-    if (useProjectStore.getState().moviePath) return;
-    if (!restoreLastProject()) return;
-
-    const path = useProjectStore.getState().moviePath;
-    if (path && isTauri()) {
-      void invoke('movie_info', { path }).catch(() => {
-        useProjectStore.setState({
-          phase: 'error',
-          error: 'The movie for the last project is missing.',
-          status: 'Movie file missing',
-        });
-      });
+    if (isSettingsWindow || isReleaseNotesWindow || !preferencesLoaded) return;
+    if (!openLastProject || useProjectStore.getState().assets.length > 0) {
+      setStartupReady(true);
+      return;
     }
+
+    let cancelled = false;
+    let stopVerification: (() => void) | undefined;
+
+    void restoreLastProject()
+      .then((restored) => {
+        if (!restored || cancelled) return;
+
+        // Probing the media is not needed for the first paint: verify once idle.
+        if (typeof window.requestIdleCallback === 'function') {
+          const handle = window.requestIdleCallback(() => {
+            void useProjectStore.getState().verifyAssets();
+          });
+          stopVerification = () => window.cancelIdleCallback(handle);
+        } else {
+          const timeout = window.setTimeout(() => {
+            void useProjectStore.getState().verifyAssets();
+          }, 500);
+          stopVerification = () => window.clearTimeout(timeout);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setStartupReady(true);
+      });
+
+    return () => {
+      cancelled = true;
+      stopVerification?.();
+    };
   }, [preferencesLoaded, openLastProject]);
 
   if (isSettingsWindow) {
@@ -84,22 +136,43 @@ function AppShell() {
       <div className="flex h-screen flex-col overflow-hidden bg-app text-ink">
         <TitleBar title="Settings" />
         <main className="min-h-0 flex-1 overflow-hidden">
-          <SettingsScreen />
+          <Suspense fallback={null}>
+            <SettingsScreen />
+          </Suspense>
         </main>
-        <AboutDialog />
-        <BugReportDialog />
+        <Suspense fallback={null}>
+          {aboutOpen && <AboutDialog />}
+          {bugReportOpen && <BugReportDialog />}
+        </Suspense>
+      </div>
+    );
+  }
+
+  if (isReleaseNotesWindow) {
+    return (
+      <div className="flex h-screen flex-col overflow-hidden bg-app text-ink">
+        <TitleBar title="Release notes" />
+        <main className="min-h-0 flex-1 overflow-hidden">
+          <Suspense fallback={null}>
+            <ReleaseNotesScreen />
+          </Suspense>
+        </main>
       </div>
     );
   }
 
   return (
     <>
-      <WorkspaceView />
-      <CommandPalette />
-      <PreferencesDialog />
-      <ExportDialog />
-      <AboutDialog />
-      <BugReportDialog />
+      <Suspense fallback={<ShellFallback />}>
+        {!startupReady ? <ShellFallback /> : hasProject ? <WorkspaceView /> : <LaunchView />}
+      </Suspense>
+      <Suspense fallback={null}>
+        {paletteOpen && <CommandPalette />}
+        {preferencesOpen && <PreferencesDialog />}
+        {exportDialogOpen && <ExportDialog />}
+        {aboutOpen && <AboutDialog />}
+        {bugReportOpen && <BugReportDialog />}
+      </Suspense>
       <Toaster position="bottom-right" />
     </>
   );
@@ -107,10 +180,8 @@ function AppShell() {
 
 export default function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <AppShell />
-      </TooltipProvider>
-    </QueryClientProvider>
+    <TooltipProvider>
+      <AppShell />
+    </TooltipProvider>
   );
 }

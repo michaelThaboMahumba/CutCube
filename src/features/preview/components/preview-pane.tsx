@@ -1,11 +1,12 @@
 import { FilmStrip, Pause, Play, SkipBack, SkipForward } from '@phosphor-icons/react';
+import { useEffect, useMemo, useRef } from 'react';
 import { IconButton } from '@/components/shared/controls';
 import { formatTimecode } from '@/lib/format';
 import { buildReelClips, reelDuration } from '@/lib/reel';
 import { cn } from '@/lib/utils';
 import { useLayoutStore } from '@/stores/layout';
 import { usePlaybackStore } from '@/stores/playback';
-import { useProjectStore } from '@/stores/project';
+import { activeAsset, useProjectStore } from '@/stores/project';
 
 function Segment({
   active,
@@ -32,14 +33,11 @@ function Segment({
 }
 
 export function PreviewPane() {
-  const moviePath = useProjectStore((state) => state.moviePath);
-  const movieName = useProjectStore((state) => state.movieName);
-  const duration = useProjectStore((state) => state.duration);
+  const asset = useProjectStore(activeAsset);
   const scenes = useProjectStore((state) => state.scenes);
   const format = useProjectStore((state) => state.format);
   const setFormat = useProjectStore((state) => state.setFormat);
 
-  const time = usePlaybackStore((state) => state.time);
   const playing = usePlaybackStore((state) => state.playing);
   const toggle = usePlaybackStore((state) => state.toggle);
   const seek = usePlaybackStore((state) => state.seek);
@@ -47,14 +45,28 @@ export function PreviewPane() {
   const timelineMode = useLayoutStore((state) => state.timelineMode);
   const setTimelineMode = useLayoutStore((state) => state.setTimelineMode);
 
-  const reel = reelDuration(buildReelClips(scenes));
-  const total = timelineMode === 'reel' ? reel : duration;
-  const shown = Math.min(time, total || time);
+  const reel = useMemo(() => reelDuration(buildReelClips(scenes)), [scenes]);
+  const total = timelineMode === 'reel' ? reel : (asset?.durationSeconds ?? 0);
+
+  // The playhead advances every frame: update the timecode through a ref
+  // instead of re-rendering the pane on each tick.
+  const shownRef = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const render = (time: number) => {
+      const element = shownRef.current;
+      if (element) element.textContent = formatTimecode(Math.min(time, total || time));
+    };
+    render(usePlaybackStore.getState().time);
+    return usePlaybackStore.subscribe((state, previous) => {
+      if (state.time !== previous.time) render(state.time);
+    });
+  }, [total]);
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-[#0c0d0b]">
       <div className="flex min-h-0 flex-1 items-center justify-center p-4">
-        {moviePath ? (
+        {asset ? (
           <div
             className={cn(
               'relative max-h-full rounded-clip border border-[#2f362f]',
@@ -65,7 +77,7 @@ export function PreviewPane() {
             style={{ background: 'linear-gradient(160deg,#274a3a,#0f1d17)' }}
           >
             <div className="absolute inset-0 grid place-items-center px-4 text-center text-[12px] text-white/50">
-              {movieName}
+              {asset.name}
             </div>
           </div>
         ) : (
@@ -77,17 +89,20 @@ export function PreviewPane() {
       </div>
 
       <div className="flex h-10 shrink-0 items-center gap-1 border-t border-line bg-panel px-3">
-        <IconButton label="Previous frame" onClick={() => seek(time - 1)}>
+        <IconButton
+          label="Previous frame"
+          onClick={() => seek(usePlaybackStore.getState().time - 1)}
+        >
           <SkipBack className="size-4" />
         </IconButton>
         <IconButton label={playing ? 'Pause' : 'Play'} active={playing} onClick={toggle}>
           {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
         </IconButton>
-        <IconButton label="Next frame" onClick={() => seek(time + 1)}>
+        <IconButton label="Next frame" onClick={() => seek(usePlaybackStore.getState().time + 1)}>
           <SkipForward className="size-4" />
         </IconButton>
 
-        <span className="ml-2 font-mono text-[12px]">{formatTimecode(shown)}</span>
+        <span ref={shownRef} className="ml-2 font-mono text-[12px]" />
         <span className="font-mono text-[12px] text-muted">/ {formatTimecode(total)}</span>
 
         <div className="flex-1" />

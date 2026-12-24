@@ -1,6 +1,8 @@
-import { Check, FolderOpen } from '@phosphor-icons/react';
-import { formatTimecode } from '@/lib/format';
-import { pickAndOpenMovie } from '@/lib/open-movie';
+import { FolderOpen } from '@phosphor-icons/react';
+import { pickAndOpenVideos } from '@/features/library/lib/open-media';
+import { useVideoDrop } from '@/features/library/hooks/use-video-drop';
+import { SceneList } from '@/features/library/components/scene-list';
+import { VideoRow } from '@/features/library/components/video-row';
 import { cn } from '@/lib/utils';
 import { useLayoutStore } from '@/stores/layout';
 import { useProjectStore } from '@/stores/project';
@@ -33,20 +35,38 @@ function LibraryTab({
   );
 }
 
+function DropZone({ dragging, compact }: { dragging: boolean; compact: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={() => void pickAndOpenVideos()}
+      className={cn(
+        'flex w-full flex-col items-center gap-1.5 rounded-control border border-dashed px-4 text-center text-[12px] outline-none',
+        compact ? 'py-4' : 'py-8',
+        dragging
+          ? 'border-accent text-ink'
+          : 'border-[#4a524a] text-muted hover:border-control hover:text-ink focus-visible:border-accent',
+      )}
+    >
+      <FolderOpen className="size-5" />
+      Drop videos or a folder here
+      {!compact && <span className="text-[11px]">MP4, MOV, MKV or WebM</span>}
+    </button>
+  );
+}
+
 export function LibraryPanel() {
   const tab = useLayoutStore((state) => state.libraryTab);
   const setTab = useLayoutStore((state) => state.setLibraryTab);
-
-  const moviePath = useProjectStore((state) => state.moviePath);
-  const movieName = useProjectStore((state) => state.movieName);
-  const duration = useProjectStore((state) => state.duration);
-  const scenes = useProjectStore((state) => state.scenes);
-  const phase = useProjectStore((state) => state.phase);
-  const analysisProgress = useProjectStore((state) => state.analysisProgress);
-  const loadingProgress = useProjectStore((state) => state.loadingProgress);
-  const activeSceneId = useProjectStore((state) => state.activeSceneId);
-  const selectScene = useProjectStore((state) => state.selectScene);
   const setCenterMode = useLayoutStore((state) => state.setCenterMode);
+
+  const assets = useProjectStore((state) => state.assets);
+  const activeAssetId = useProjectStore((state) => state.activeAssetId);
+  const scenes = useProjectStore((state) => state.scenes);
+  const selectAsset = useProjectStore((state) => state.selectAsset);
+  const retryAsset = useProjectStore((state) => state.retryAsset);
+
+  const dragging = useVideoDrop();
 
   return (
     <div className="flex h-full min-h-0 flex-col">
@@ -58,7 +78,7 @@ export function LibraryPanel() {
             setCenterMode('preview');
           }}
           label="Videos"
-          count={moviePath ? 1 : 0}
+          count={assets.length}
         />
         <LibraryTab
           active={tab === 'scenes'}
@@ -74,65 +94,22 @@ export function LibraryPanel() {
       <div className="min-h-0 flex-1 overflow-y-auto">
         {tab === 'videos' ? (
           <>
-            {moviePath && (
-              <div className="border-b border-line px-3 py-2">
-                <div className="flex gap-2">
-                  <div className="h-8 w-14 shrink-0 rounded-clip bg-gradient-to-br from-[#2f5742] to-[#0f1d17]" />
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-[13px]">{movieName}</div>
-                    <div className="text-[12px] text-muted">
-                      <span className="font-mono">{formatTimecode(duration)}</span> ·{' '}
-                      {phase === 'analyzing' ? 'Finding scenes' : `${scenes.length} scenes`}
-                    </div>
-                  </div>
-                </div>
-                {(phase === 'analyzing' || phase === 'loading') && (
-                  <div className="mt-1.5 h-[3px] overflow-hidden rounded-sm bg-line">
-                    <div
-                      className="h-full rounded-sm bg-accent transition-all"
-                      style={{
-                        width: `${phase === 'analyzing' ? analysisProgress : loadingProgress}%`,
-                      }}
-                    />
-                  </div>
-                )}
-              </div>
-            )}
+            {assets.map((asset) => (
+              <VideoRow
+                key={asset.id}
+                asset={asset}
+                active={asset.id === activeAssetId}
+                onSelect={() => selectAsset(asset.id)}
+                onRetry={() => void retryAsset(asset.id)}
+              />
+            ))}
 
             <div className="p-3">
-              <button
-                type="button"
-                onClick={() => void pickAndOpenMovie()}
-                className="flex w-full flex-col items-center gap-1.5 rounded-control border border-dashed border-[#4a524a] px-4 py-4 text-[12px] text-muted outline-none hover:border-control hover:text-ink focus-visible:border-accent"
-              >
-                <FolderOpen className="size-5" />
-                Open a video
-                <span className="text-[11px]">MP4, MOV, MKV or WebM</span>
-              </button>
+              <DropZone dragging={dragging} compact={assets.length > 0} />
             </div>
           </>
-        ) : scenes.length === 0 ? (
-          <div className="p-3 text-[12px] text-muted">No scenes yet. Open a video first.</div>
         ) : (
-          scenes.map((scene, index) => (
-            <button
-              key={scene.id}
-              type="button"
-              onClick={() => selectScene(scene.id)}
-              className={cn(
-                'flex h-[30px] w-full items-center gap-2 border-b border-line px-3 text-left text-[12px] outline-none',
-                scene.id === activeSceneId ? 'bg-active text-ink' : 'hover:bg-hover',
-              )}
-            >
-              <span className="w-12 shrink-0 font-mono text-[11px] text-muted">
-                {formatTimecode(scene.trimStart)}
-              </span>
-              <span className="min-w-0 flex-1 truncate">
-                {index + 1}. {scene.title}
-              </span>
-              {scene.selected && <Check className="size-3 shrink-0 text-accent" />}
-            </button>
-          ))
+          <SceneList />
         )}
       </div>
     </div>

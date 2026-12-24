@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { useProjectStore, type ExportFormat } from '@/stores/project';
+import { activeAsset, useProjectStore, type ExportFormat } from '@/stores/project';
 import { usePreferencesStore } from '@/stores/preferences';
 
 const FORMATS: Array<{ id: ExportFormat; label: string; hint: string }> = [
@@ -20,7 +20,7 @@ export function ExportDialog() {
   const open = useProjectStore((state) => state.exportDialogOpen);
   const close = useProjectStore((state) => state.closeExportDialog);
   const startExport = useProjectStore((state) => state.startExport);
-  const movieName = useProjectStore((state) => state.movieName);
+  const asset = useProjectStore(activeAsset);
   const scenes = useProjectStore((state) => state.scenes);
   const preferred = usePreferencesStore((state) => state.preferences.exportFormat);
 
@@ -30,7 +30,7 @@ export function ExportDialog() {
     if (open) setFormat(preferred);
   }, [open, preferred]);
 
-  const title = movieName?.replace(/\.[^.]+$/, '') ?? 'Untitled reel';
+  const title = asset?.name.replace(/\.[^.]+$/, '') ?? 'Untitled reel';
   const selected = scenes.filter((scene) => scene.selected).length;
 
   return (

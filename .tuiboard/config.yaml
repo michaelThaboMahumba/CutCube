@@ -1,0 +1,14 @@
+boards:
+  - path: /home/michaelthabomahumba/projects/CutCube/.tuiboard/boards/Work.md
+    name: Work
+
+assignees:
+  - michaelThaboMahumba
+
+done_column: Done
+archive_column: Archive
+
+zones:
+  planner: on
+  agenda: on
+  agents: off

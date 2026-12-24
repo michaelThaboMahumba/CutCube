@@ -1,11 +1,12 @@
 import { FilmStrip, MusicNote, Microphone } from '@phosphor-icons/react';
-import { useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
 import { formatTimecode } from '@/lib/format';
 import { buildReelClips, reelDuration, sourceTimeAt } from '@/lib/reel';
 import { cn } from '@/lib/utils';
 import { useLayoutStore } from '@/stores/layout';
 import { usePlaybackStore } from '@/stores/playback';
-import { useProjectStore } from '@/stores/project';
+import { scenesForAsset } from '@/features/library/model/scene-filter';
+import { activeAsset, useProjectStore } from '@/stores/project';
 
 const TICKS = 20;
 
@@ -18,14 +19,14 @@ interface TimelineClip {
 }
 
 export function TimelineArea() {
-  const scenes = useProjectStore((state) => state.scenes);
-  const duration = useProjectStore((state) => state.duration);
+  const allScenes = useProjectStore((state) => state.scenes);
+  const activeAssetId = useProjectStore((state) => state.activeAssetId);
+  const asset = useProjectStore(activeAsset);
   const activeSceneId = useProjectStore((state) => state.activeSceneId);
   const selectScene = useProjectStore((state) => state.selectScene);
   const setSceneTrim = useProjectStore((state) => state.setSceneTrim);
   const voiceover = useProjectStore((state) => state.voiceover);
 
-  const time = usePlaybackStore((state) => state.time);
   const seek = usePlaybackStore((state) => state.seek);
 
   const zoom = useLayoutStore((state) => state.zoom);
@@ -34,28 +35,52 @@ export function TimelineArea() {
 
   const dragEdge = useRef<'start' | 'end' | null>(null);
 
-  const reelClips = buildReelClips(scenes);
-  const reel = reelDuration(reelClips);
+  const scenes = useMemo(
+    () => (timelineMode === 'reel' ? allScenes : scenesForAsset(allScenes, activeAssetId)),
+    [timelineMode, allScenes, activeAssetId],
+  );
+  const duration = asset?.durationSeconds ?? 0;
+  const reelClips = useMemo(() => buildReelClips(allScenes), [allScenes]);
+  const reel = useMemo(() => reelDuration(reelClips), [reelClips]);
   const total = timelineMode === 'reel' ? reel : duration;
 
-  const clips: TimelineClip[] =
-    timelineMode === 'reel'
-      ? reelClips.map((clip) => ({
-          id: clip.sceneId,
-          title: clip.title,
-          start: clip.reelStart,
-          end: clip.reelEnd,
-          selected: true,
-        }))
-      : scenes.map((scene) => ({
-          id: scene.id,
-          title: scene.title,
-          start: scene.start,
-          end: scene.end,
-          selected: scene.selected,
-        }));
+  const clips: TimelineClip[] = useMemo(
+    () =>
+      timelineMode === 'reel'
+        ? reelClips.map((clip) => ({
+            id: clip.sceneId,
+            title: clip.title,
+            start: clip.reelStart,
+            end: clip.reelEnd,
+            selected: true,
+          }))
+        : scenes.map((scene) => ({
+            id: scene.id,
+            title: scene.title,
+            start: scene.start,
+            end: scene.end,
+            selected: scene.selected,
+          })),
+    [timelineMode, reelClips, scenes],
+  );
 
   const percent = (value: number) => (total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0);
+
+  // The playhead moves every frame: drive the marker through a ref instead of
+  // re-rendering the whole timeline on each tick.
+  const playheadRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const render = (time: number) => {
+      const element = playheadRef.current;
+      if (element) element.style.left = `${percent(time)}%`;
+    };
+    render(usePlaybackStore.getState().time);
+    return usePlaybackStore.subscribe((state, previous) => {
+      if (state.time !== previous.time) render(state.time);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [total]);
 
   const activeClip = clips.find((clip) => clip.id === activeSceneId);
 
@@ -234,8 +259,9 @@ export function TimelineArea() {
             <div className="h-6" />
 
             <div
+              ref={playheadRef}
               className="pointer-events-none absolute inset-y-0 w-0.5 bg-accent"
-              style={{ left: `${percent(time)}%` }}
+              style={{ left: `${percent(usePlaybackStore.getState().time)}%` }}
             >
               <div className="absolute top-0 left-1/2 size-2 -translate-x-1/2 rotate-45 bg-accent" />
             </div>

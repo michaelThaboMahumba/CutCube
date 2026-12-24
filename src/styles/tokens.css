@@ -61,7 +61,6 @@
   --color-primary-foreground: var(--cc-accent-ink);
   --color-secondary: var(--cc-bar);
   --color-secondary-foreground: var(--cc-ink);
-  --color-muted: var(--cc-bar);
   --color-muted-foreground: var(--cc-muted);
   --color-accent-foreground: var(--cc-ink);
   --color-destructive: var(--cc-danger);

@@ -59,7 +59,11 @@ export function VoiceoverBar() {
           setBusy(true);
           try {
             const data = Array.from(new Uint8Array(await blob.arrayBuffer()));
-            const file = await invoke<VoiceoverFile>('save_voiceover', { data, extension: 'webm' });
+            const file = await invoke<VoiceoverFile>('save_voiceover', {
+              data,
+              extension: 'webm',
+              root: useProjectStore.getState().projectRoot,
+            });
             setVoiceover({ recorded: true, path: file.path, durationSeconds: file.durationSeconds });
             completeStep('voiceover');
           } catch (error) {
@@ -105,7 +109,10 @@ export function VoiceoverBar() {
 
     setBusy(true);
     try {
-      const file = await invoke<VoiceoverFile>('import_voiceover', { path: selected });
+      const file = await invoke<VoiceoverFile>('import_voiceover', {
+        path: selected,
+        root: useProjectStore.getState().projectRoot,
+      });
       setVoiceover({ recorded: true, path: file.path, durationSeconds: file.durationSeconds });
       completeStep('voiceover');
     } catch (error) {

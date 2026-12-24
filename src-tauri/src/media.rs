@@ -296,6 +296,9 @@ pub fn detect_scenes(
 pub struct ReelScene {
     pub start: f64,
     pub end: f64,
+    /// Index of the source video in the export input list.
+    #[serde(default)]
+    pub source: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -319,41 +322,18 @@ impl Default for MixLevels {
 }
 
 /// Builds the FFmpeg `filter_complex` graph for a reel export.
+///
+/// `audio_inputs[i]` says whether source input `i` has an audio stream;
+/// `voiceover_input` is the input index of the narration track, if any.
 pub fn build_filter_graph(
     format: &str,
     scenes: &[ReelScene],
-    has_audio: bool,
-    has_voiceover: bool,
+    audio_inputs: &[bool],
+    voiceover_input: Option<usize>,
     mix: &MixLevels,
 ) -> Result<String, String> {
     if scenes.is_empty() {
         return Err("No scenes to export.".into());
-    }
-
-    let mut graph = String::new();
-    let mut concat_inputs = String::new();
-
-    for (index, scene) in scenes.iter().enumerate() {
-        let start = scene.start.max(0.0);
-        let end = scene.end.max(start + 0.1);
-        graph.push_str(&format!(
-            "[0:v]trim=start={start:.3}:end={end:.3},setpts=PTS-STARTPTS[v{index}];"
-        ));
-        if has_audio {
-            graph.push_str(&format!(
-                "[0:a]atrim=start={start:.3}:end={end:.3},asetpts=PTS-STARTPTS[a{index}];"
-            ));
-            concat_inputs.push_str(&format!("[v{index}][a{index}]"));
-        } else {
-            concat_inputs.push_str(&format!("[v{index}]"));
-        }
-    }
-
-    let count = scenes.len();
-    if has_audio {
-        graph.push_str(&format!("{concat_inputs}concat=n={count}:v=1:a=1[vc][ac];"));
-    } else {
-        graph.push_str(&format!("{concat_inputs}concat=n={count}:v=1:a=0[vc];"));
     }
 
     let (width, height) = if format == "horizontal" {
@@ -361,59 +341,127 @@ pub fn build_filter_graph(
     } else {
         (1080, 1920)
     };
-    graph.push_str(&format!(
-        "[vc]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1[vout];"
-    ));
+    // One source keeps the original pipeline. Several sources must be made
+    // identical (size, sar, fps, sample format) before concat can join them.
+    let multiple_sources = audio_inputs.len() > 1;
+    let want_audio = audio_inputs.iter().any(|has_audio| *has_audio) || voiceover_input.is_some();
 
-    if has_audio {
+    let mut graph = String::new();
+    let mut concat_inputs = String::new();
+
+    for (index, scene) in scenes.iter().enumerate() {
+        let source = scene.source;
+        let start = scene.start.max(0.0);
+        let end = scene.end.max(start + 0.1);
+        let length = end - start;
+
+        let normalize = if multiple_sources {
+            format!(",scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1,fps=30")
+        } else {
+            String::new()
+        };
+        graph.push_str(&format!(
+            "[{source}:v]trim=start={start:.3}:end={end:.3},setpts=PTS-STARTPTS{normalize}[v{index}];"
+        ));
+
+        if want_audio {
+            if audio_inputs.get(source).copied().unwrap_or(false) {
+                let resample = if multiple_sources {
+                    ",aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo"
+                } else {
+                    ""
+                };
+                graph.push_str(&format!(
+                    "[{source}:a]atrim=start={start:.3}:end={end:.3},asetpts=PTS-STARTPTS{resample}[a{index}];"
+                ));
+            } else {
+                graph.push_str(&format!(
+                    "anullsrc=r=48000:cl=stereo,atrim=0:{length:.3},asetpts=PTS-STARTPTS[a{index}];"
+                ));
+            }
+            concat_inputs.push_str(&format!("[v{index}][a{index}]"));
+        } else {
+            concat_inputs.push_str(&format!("[v{index}]"));
+        }
+    }
+
+    let count = scenes.len();
+    if want_audio {
+        graph.push_str(&format!("{concat_inputs}concat=n={count}:v=1:a=1[vc][ac];"));
+    } else {
+        graph.push_str(&format!("{concat_inputs}concat=n={count}:v=1:a=0[vc];"));
+    }
+
+    if multiple_sources {
+        graph.push_str("[vc]setsar=1[vout];");
+    } else {
+        graph.push_str(&format!(
+            "[vc]scale={width}:{height}:force_original_aspect_ratio=increase,crop={width}:{height},setsar=1[vout];"
+        ));
+    }
+
+    if want_audio {
         let movie_volume = (mix.movie / 100.0).clamp(0.0, 2.0);
         let narration_volume = (mix.narration / 100.0).clamp(0.0, 2.0);
 
-        if has_voiceover {
+        if let Some(voiceover) = voiceover_input {
             let duck = if mix.ducking { 0.55 } else { 1.0 };
             graph.push_str(&format!("[ac]volume={:.2}[amovie];", movie_volume * duck));
             graph.push_str(&format!(
-                "[1:a]volume={:.2},aresample=48000[avo];",
+                "[{voiceover}:a]volume={:.2},aresample=48000[avo];",
                 narration_volume
             ));
             graph.push_str("[amovie][avo]amix=inputs=2:duration=first:dropout_transition=2[aout]");
         } else {
             graph.push_str(&format!("[ac]volume={movie_volume:.2}[aout]"));
         }
-    } else if has_voiceover {
-        let narration_volume = (mix.narration / 100.0).clamp(0.0, 2.0);
-        graph.push_str(&format!(
-            "[1:a]volume={narration_volume:.2},aresample=48000[aout]"
-        ));
     }
 
     Ok(graph)
 }
 
-/// Renders the selected scenes into a single reel.
+/// Renders the selected scenes into a single reel. Scenes may come from
+/// several source videos; each is trimmed from its own input.
 pub fn export_reel(
-    movie: &Path,
+    sources: &[PathBuf],
     output: &Path,
     format: &str,
     scenes: &[ReelScene],
     voiceover: Option<&Path>,
     mix: &MixLevels,
-    has_audio: bool,
     mut on_progress: impl FnMut(f64),
 ) -> Result<(), String> {
+    if sources.is_empty() {
+        return Err("No videos to export.".into());
+    }
+
     let ffmpeg = ffmpeg_path()?;
     reset_cancel();
-    let has_voiceover = voiceover.is_some();
-    let graph = build_filter_graph(format, scenes, has_audio, has_voiceover, mix)?;
+
+    let audio_inputs: Vec<bool> = sources
+        .iter()
+        .map(|source| {
+            probe(source)
+                .map(|info| info.audio_codec.is_some())
+                .unwrap_or(false)
+        })
+        .collect();
+    let voiceover_input = voiceover.map(|_| sources.len());
+    let graph = build_filter_graph(format, scenes, &audio_inputs, voiceover_input, mix)?;
 
     let mut command = FfmpegCommand::new_with_path(&ffmpeg);
-    command.hide_banner().input(movie);
+    command.hide_banner();
+    for source in sources {
+        command.input(source);
+    }
     if let Some(voiceover) = voiceover {
         command.input(voiceover);
     }
 
+    let has_audio = audio_inputs.iter().any(|has_audio| *has_audio) || voiceover.is_some();
+
     command.args(["-filter_complex", graph.as_str(), "-map", "[vout]"]);
-    if has_audio || has_voiceover {
+    if has_audio {
         command.args(["-map", "[aout]", "-c:a", "aac", "-b:a", "192k"]);
     } else {
         command.args(["-an"]);
@@ -510,14 +558,22 @@ mod tests {
             ReelScene {
                 start: 1.0,
                 end: 4.0,
+                source: 0,
             },
             ReelScene {
                 start: 10.0,
                 end: 12.5,
+                source: 0,
             },
         ];
-        let graph =
-            build_filter_graph("vertical", &scenes, true, false, &MixLevels::default()).unwrap();
+        let graph = build_filter_graph(
+            "vertical",
+            &scenes,
+            &[true],
+            None,
+            &MixLevels::default(),
+        )
+        .unwrap();
 
         assert!(graph.contains("[0:v]trim=start=1.000:end=4.000"));
         assert!(graph.contains("[0:v]trim=start=10.000:end=12.500"));
@@ -527,7 +583,47 @@ mod tests {
 
     #[test]
     fn graph_rejects_empty_scene_lists() {
-        assert!(build_filter_graph("vertical", &[], true, false, &MixLevels::default()).is_err());
+        assert!(build_filter_graph("vertical", &[], &[true], None, &MixLevels::default()).is_err());
+    }
+
+    #[test]
+    fn graph_reads_each_scene_from_its_own_source() {
+        let scenes = vec![
+            ReelScene {
+                start: 0.0,
+                end: 1.0,
+                source: 0,
+            },
+            ReelScene {
+                start: 2.0,
+                end: 3.0,
+                source: 1,
+            },
+            ReelScene {
+                start: 4.0,
+                end: 5.0,
+                source: 0,
+            },
+        ];
+        let graph = build_filter_graph(
+            "vertical",
+            &scenes,
+            &[true, false],
+            Some(2),
+            &MixLevels::default(),
+        )
+        .unwrap();
+
+        assert!(graph.contains("[0:v]trim=start=0.000:end=1.000"));
+        assert!(graph.contains("[1:v]trim=start=2.000:end=3.000"));
+        assert!(graph.contains("[0:v]trim=start=4.000:end=5.000"));
+        // The second source has no audio, so its segment gets silence.
+        assert!(graph.contains("anullsrc=r=48000:cl=stereo"));
+        // Voiceover is the input after the two sources.
+        assert!(graph.contains("[2:a]volume="));
+        assert!(graph.contains("concat=n=3:v=1:a=1"));
+        // Every segment is normalized before concat.
+        assert!(graph.contains("scale=1080:1920:force_original_aspect_ratio=increase"));
     }
 
     #[tear_pbt::test]
@@ -543,12 +639,18 @@ mod tests {
                     .map(|(a, b)| ReelScene {
                         start: a.min(b),
                         end: a.max(b) + 0.1,
+                        source: 0,
                     })
                     .collect();
 
-                let graph =
-                    build_filter_graph("vertical", &scenes, true, false, &MixLevels::default())
-                        .unwrap();
+                let graph = build_filter_graph(
+                    "vertical",
+                    &scenes,
+                    &[true],
+                    None,
+                    &MixLevels::default(),
+                )
+                .unwrap();
 
                 for index in 0..scenes.len() {
                     prop_assert!(graph.contains(&format!("[v{index}]")));
@@ -599,16 +701,16 @@ mod tests {
 
         let output = dir.join("reel.mp4");
         export_reel(
-            &source,
+            &[source.clone()],
             &output,
             "vertical",
             &[ReelScene {
                 start: 0.2,
                 end: 1.2,
+                source: 0,
             }],
             None,
             &MixLevels::default(),
-            true,
             |_| {},
         )
         .unwrap();

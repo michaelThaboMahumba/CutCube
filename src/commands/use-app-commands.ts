@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
 import { registerCommand } from '@/lib/commands';
-import { APP_ISSUES_URL, APP_NEW_ISSUE_URL, APP_RELEASES_URL } from '@/lib/app-info';
+import { APP_ISSUES_URL, APP_NEW_ISSUE_URL } from '@/lib/app-info';
 import { openExternal } from '@/lib/links';
 import { notify } from '@/lib/notifications';
-import { pickAndOpenMovie } from '@/lib/open-movie';
+import { pickAndOpenFolder, pickAndOpenVideos } from '@/features/library/lib/open-media';
 import { openSettings } from '@/lib/settings-window';
+import { openReleaseNotes } from '@/lib/release-notes-window';
 import { checkForUpdates } from '@/lib/updater';
 import { usePlaybackStore } from '@/stores/playback';
 import { useLayoutStore } from '@/stores/layout';
@@ -29,10 +30,16 @@ export function useAppCommands() {
       }),
       registerCommand({
         id: 'movie.open',
-        title: 'Open movie…',
+        title: 'Open videos…',
         group: 'File',
         shortcut: 'Mod+O',
-        run: pickAndOpenMovie,
+        run: pickAndOpenVideos,
+      }),
+      registerCommand({
+        id: 'folder.open',
+        title: 'Open project folder…',
+        group: 'File',
+        run: pickAndOpenFolder,
       }),
       registerCommand({
         id: 'export.open',
@@ -103,7 +110,7 @@ export function useAppCommands() {
         title: 'Release notes',
         group: 'General',
         run: () => {
-          void openExternal(APP_RELEASES_URL);
+          void openReleaseNotes();
         },
       }),
       registerCommand({

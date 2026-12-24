@@ -13,10 +13,10 @@ export function useProjectAutosave() {
 
     let timeout = 0;
     const unsubscribe = useProjectStore.subscribe((state, previous) => {
-      if (state.view !== 'editor' || !state.moviePath) return;
+      if (state.view !== 'editor' || state.assets.length === 0) return;
 
       const changed =
-        state.moviePath !== previous.moviePath ||
+        state.assets !== previous.assets ||
         state.scenes !== previous.scenes ||
         state.mix !== previous.mix ||
         state.format !== previous.format ||
@@ -28,7 +28,7 @@ export function useProjectAutosave() {
       window.clearTimeout(timeout);
       timeout = window.setTimeout(
         () => {
-          saveProjectNow();
+          void saveProjectNow();
         },
         Math.max(1, interval) * 1000,
       );
