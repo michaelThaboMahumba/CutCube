@@ -70,24 +70,42 @@ VITE_SUPABASE_URL=
 VITE_SUPABASE_ANON_KEY=
 ```
 
+See [`supabase/README.md`](supabase/README.md) for migrations, auth, Dodo
+billing webhooks, usage limits, edge functions and local setup.
+
 ## Release and auto-updates
 
 Releases are published by `.github/workflows/release.yml` when a `v*` tag is
-pushed (or manually from the Actions tab). The workflow builds Linux, Windows,
-macOS (Apple Silicon and Intel) installers and uploads them as a draft GitHub
-release with the updater manifest.
+pushed (or manually from the Actions tab). The workflow builds a Linux bundle
+and uploads it as a draft GitHub release.
 
-The updater public key lives in `src-tauri/tauri.conf.json`. The matching
-private key must never be committed. Add it to the repository secrets:
-
-- `TAURI_SIGNING_PRIVATE_KEY` - the private key contents (or a path on the runner)
-- `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` - its password, if it has one
-
-Also replace `OWNER/cutcube` in the updater endpoint with the real GitHub
-repository. To generate a new keypair:
+Code signing is **optional** and takes one command once (not per release):
 
 ```sh
-pnpm tauri signer generate -w ~/.tauri/cutcube.key
+pnpm signing:setup
+```
+
+This generates a keypair in `~/.tauri/cutcube.key`, writes the matching public
+key into `src-tauri/tauri.conf.json`, and prints the repository secret to add
+(`TAURI_SIGNING_PRIVATE_KEY`, plus `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` if you
+set a password). Commit the updated `tauri.conf.json`; never commit the private
+key. The current keypair is already configured as `TAURI_SIGNING_PRIVATE_KEY`
+on GitHub; `pnpm signing:setup` is only needed when rotating keys.
+
+After that, every release signs automatically when the secret is present, and
+publishes unsigned when it is not:
+
+- `pnpm signing:check` - fast (~0.2 s) key validation, actionable errors
+- `pnpm tauri:build` - build with signing when a valid key is available
+- `pnpm tauri build` - always unsigned; works locally with no key at all
+
+## Tests
+
+```sh
+pnpm test                     # frontend + anonymous auth linking
+pnpm test:supabase:sql        # migrations, RLS, webhook replay, quotas (PGlite)
+pnpm test:supabase:functions  # Dodo signatures, edge handlers (Deno)
+pnpm test:rust
 ```
 
 ## Layout
