@@ -21,7 +21,8 @@ function format(message: string, context?: Context) {
   if (!context || Object.keys(context).length === 0) return message;
   try {
     return `${message} ${JSON.stringify(context)}`;
-  } catch {
+  } catch (error) {
+    console.warn('[warn] Could not serialize log context', error);
     return message;
   }
 }
@@ -34,9 +35,16 @@ function write(level: LogLevel, message: string, context?: Context) {
   consoleFn(`[${level}]`, line);
 
   if (!isTauri()) return;
-  const fn = level === 'error' ? logError : level === 'warn' ? logWarn : level === 'debug' ? logDebug : logInfo;
-  void fn(line).catch(() => {
-    // Logging must never break the app.
+  const fn =
+    level === 'error'
+      ? logError
+      : level === 'warn'
+        ? logWarn
+        : level === 'debug'
+          ? logDebug
+          : logInfo;
+  void fn(line).catch((error: unknown) => {
+    console.warn('[warn] Could not write to the app log', error);
   });
 }
 

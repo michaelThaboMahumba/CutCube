@@ -8,8 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { activeAsset, useProjectStore, type ExportFormat } from '@/stores/project';
-import { usePreferencesStore } from '@/stores/preferences';
+import { activeAsset, type ExportFormat, useProjectStore } from '@/stores/project';
 
 const FORMATS: Array<{ id: ExportFormat; label: string; hint: string }> = [
   { id: 'vertical', label: 'Vertical 9:16', hint: 'Reels and Shorts' },
@@ -22,13 +21,13 @@ export function ExportDialog() {
   const startExport = useProjectStore((state) => state.startExport);
   const asset = useProjectStore(activeAsset);
   const scenes = useProjectStore((state) => state.scenes);
-  const preferred = usePreferencesStore((state) => state.preferences.exportFormat);
+  const projectFormat = useProjectStore((state) => state.format);
 
-  const [format, setFormat] = useState<ExportFormat>('vertical');
+  const [format, setFormat] = useState<ExportFormat>(projectFormat);
 
   useEffect(() => {
-    if (open) setFormat(preferred);
-  }, [open, preferred]);
+    if (open) setFormat(projectFormat);
+  }, [open, projectFormat]);
 
   const title = asset?.name.replace(/\.[^.]+$/, '') ?? 'Untitled reel';
   const selected = scenes.filter((scene) => scene.selected).length;
@@ -61,6 +60,7 @@ export function ExportDialog() {
               <button
                 key={option.id}
                 type="button"
+                aria-pressed={format === option.id}
                 onClick={() => setFormat(option.id)}
                 className={cn(
                   'flex-1 rounded-xl border-[1.5px] p-3 text-left transition-colors',

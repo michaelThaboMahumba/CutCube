@@ -43,6 +43,19 @@ export function reelDuration(clips: ReelClip[]): number {
   return clips.length > 0 ? clips[clips.length - 1].reelEnd : 0;
 }
 
+/** Maps a source frame to its reel position, skipping gaps between kept clips. */
+export function reelTimeAt(clips: ReelClip[], sourceTime: number): number | null {
+  if (clips.length === 0) return null;
+  const clip = clips.find(
+    (entry) => sourceTime >= entry.sourceStart && sourceTime < entry.sourceEnd,
+  );
+  if (clip) return clip.reelStart + (sourceTime - clip.sourceStart);
+
+  const next = clips.find((entry) => entry.sourceStart >= sourceTime);
+  if (next) return next.reelStart;
+  return reelDuration(clips);
+}
+
 /** Maps a time on the reel timeline back to a time in the source movie. */
 export function sourceTimeAt(clips: ReelClip[], reelTime: number): number | null {
   if (clips.length === 0) return null;

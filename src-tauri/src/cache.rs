@@ -114,7 +114,14 @@ impl ArtifactCache {
                 "INSERT OR REPLACE INTO artifacts
                  (kind, source, mtime, variant, object_key, created_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![kind, source, mtime as i64, variant, object_key, now_seconds()],
+                params![
+                    kind,
+                    source,
+                    mtime as i64,
+                    variant,
+                    object_key,
+                    now_seconds()
+                ],
             )
             .map_err(|error| error.to_string())?;
 

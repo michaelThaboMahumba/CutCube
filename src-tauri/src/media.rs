@@ -566,14 +566,8 @@ mod tests {
                 source: 0,
             },
         ];
-        let graph = build_filter_graph(
-            "vertical",
-            &scenes,
-            &[true],
-            None,
-            &MixLevels::default(),
-        )
-        .unwrap();
+        let graph =
+            build_filter_graph("vertical", &scenes, &[true], None, &MixLevels::default()).unwrap();
 
         assert!(graph.contains("[0:v]trim=start=1.000:end=4.000"));
         assert!(graph.contains("[0:v]trim=start=10.000:end=12.500"));
@@ -643,14 +637,9 @@ mod tests {
                     })
                     .collect();
 
-                let graph = build_filter_graph(
-                    "vertical",
-                    &scenes,
-                    &[true],
-                    None,
-                    &MixLevels::default(),
-                )
-                .unwrap();
+                let graph =
+                    build_filter_graph("vertical", &scenes, &[true], None, &MixLevels::default())
+                        .unwrap();
 
                 for index in 0..scenes.len() {
                     prop_assert!(graph.contains(&format!("[v{index}]")));

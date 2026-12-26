@@ -1,0 +1,88 @@
+name: Bug report
+description: Report something that isn't working in CutCube.
+title: "[Bug]: "
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a bug. The details below help us reproduce and fix it faster.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What went wrong, and what did you expect to happen instead?
+      placeholder: "I tried to export a reel, but..."
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that lead to the problem.
+      placeholder: |
+        1. Open CutCube
+        2. Import a video
+        3. Click ...
+        4. See error
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: CutCube version
+      description: You can find this in Settings or the app footer.
+      placeholder: "e.g. 0.3.2"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows
+        - macOS
+        - Linux
+        - Other
+    validations:
+      required: true
+
+  - type: input
+    id: os-details
+    attributes:
+      label: OS version / distro
+      placeholder: "e.g. Windows 11 24H2, macOS 15, Ubuntu 24.04"
+    validations:
+      required: false
+
+  - type: textarea
+    id: media-context
+    attributes:
+      label: Video / FFmpeg details (if relevant)
+      description: If the issue involves importing, scene detection, preview, or export, include details like video format/codec, and whether FFmpeg/FFprobe are installed.
+      placeholder: |
+        Video: MP4 (H.264), 1080p, 30fps
+        FFmpeg: installed / not installed
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or screenshots
+      description: Paste any error message, logs, or screenshots that help explain the problem.
+      placeholder: "Drag and drop screenshots here, or paste logs."
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checks
+      options:
+        - label: I searched existing issues to see if this was already reported.
+          required: false

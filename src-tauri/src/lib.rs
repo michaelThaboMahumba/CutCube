@@ -1,9 +1,10 @@
 mod cache;
 mod commands;
 mod media;
-mod project_store;
 #[cfg(target_os = "macos")]
 mod menu;
+mod preview;
+mod project_store;
 
 use tauri::{Emitter, Manager};
 
@@ -69,6 +70,9 @@ pub fn run() {
             commands::scan_videos,
             commands::prepare_project,
             commands::generate_thumbnails,
+            commands::generate_waveform,
+            commands::extract_preview_frame,
+            preview::create_preview_proxy,
             commands::recent_logs,
             commands::save_voiceover,
             commands::import_voiceover,

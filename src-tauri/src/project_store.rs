@@ -59,8 +59,11 @@ pub fn load(db_path: &Path) -> Result<Option<String>, String> {
 
 pub fn clear(db_path: &Path) -> Result<(), String> {
     let db = open(db_path)?;
-    db.execute("DELETE FROM projects WHERE id = ?1", params![LAST_PROJECT_ID])
-        .map_err(|error| error.to_string())?;
+    db.execute(
+        "DELETE FROM projects WHERE id = ?1",
+        params![LAST_PROJECT_ID],
+    )
+    .map_err(|error| error.to_string())?;
     Ok(())
 }
 

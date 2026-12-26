@@ -1,14 +1,24 @@
-import { FilmStrip, MusicNote, Microphone } from '@phosphor-icons/react';
-import { useEffect, useMemo, useRef, type KeyboardEvent, type PointerEvent } from 'react';
+import { FilmStrip, Microphone, MusicNote } from '@phosphor-icons/react';
+import { convertFileSrc, isTauri } from '@tauri-apps/api/core';
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+} from 'react';
+import { scenesForAsset } from '@/features/library/model/scene-filter';
 import { formatTimecode } from '@/lib/format';
 import { buildReelClips, reelDuration, sourceTimeAt } from '@/lib/reel';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useLayoutStore } from '@/stores/layout';
 import { usePlaybackStore } from '@/stores/playback';
-import { scenesForAsset } from '@/features/library/model/scene-filter';
 import { activeAsset, useProjectStore } from '@/stores/project';
 
 const TICKS = 20;
+const EMPTY_WAVEFORM: number[] = [];
 
 interface TimelineClip {
   id: string;
@@ -26,6 +36,10 @@ export function TimelineArea() {
   const selectScene = useProjectStore((state) => state.selectScene);
   const setSceneTrim = useProjectStore((state) => state.setSceneTrim);
   const voiceover = useProjectStore((state) => state.voiceover);
+  const thumbnails = useProjectStore((state) => state.thumbnails);
+  const loadThumbnails = useProjectStore((state) => state.loadThumbnails);
+  const waveform = useProjectStore((state) => state.waveform ?? EMPTY_WAVEFORM);
+  const loadWaveform = useProjectStore((state) => state.loadWaveform);
 
   const seek = usePlaybackStore((state) => state.seek);
 
@@ -64,7 +78,20 @@ export function TimelineArea() {
     [timelineMode, reelClips, scenes],
   );
 
-  const percent = (value: number) => (total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0);
+  useEffect(() => {
+    if (!isTauri() || timelineMode !== 'source') return;
+    const missing = clips.filter((clip) => !thumbnails[clip.id]).map((clip) => clip.id);
+    if (missing.length > 0) void loadThumbnails(missing);
+  }, [clips, loadThumbnails, thumbnails, timelineMode]);
+
+  useEffect(() => {
+    if (isTauri() && asset && waveform.length === 0) void loadWaveform();
+  }, [asset, loadWaveform, waveform.length]);
+
+  const percent = useCallback(
+    (value: number) => (total > 0 ? Math.min(100, Math.max(0, (value / total) * 100)) : 0),
+    [total],
+  );
 
   // The playhead moves every frame: drive the marker through a ref instead of
   // re-rendering the whole timeline on each tick.
@@ -79,8 +106,7 @@ export function TimelineArea() {
     return usePlaybackStore.subscribe((state, previous) => {
       if (state.time !== previous.time) render(state.time);
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [total]);
+  }, [percent]);
 
   const activeClip = clips.find((clip) => clip.id === activeSceneId);
 
@@ -98,7 +124,8 @@ export function TimelineArea() {
     const rect = track.getBoundingClientRect();
     const ratio = Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
     const timelineTime = ratio * total;
-    const sourceTime = timelineMode === 'reel' ? sourceTimeAt(reelClips, timelineTime) : timelineTime;
+    const sourceTime =
+      timelineMode === 'reel' ? sourceTimeAt(reelClips, timelineTime) : timelineTime;
     const active = scenes.find((scene) => scene.id === activeSceneId);
 
     if (sourceTime === null || !active) return;
@@ -140,10 +167,7 @@ export function TimelineArea() {
         <div className="flex w-[136px] shrink-0 flex-col border-r border-line bg-track text-[12px] text-ink/80">
           <div className="flex h-6 items-center px-2 text-muted">Timeline</div>
           {trackLabels.map(({ label, icon: Icon }) => (
-            <div
-              key={label}
-              className="flex h-14 items-center gap-1.5 border-b border-line px-2"
-            >
+            <div key={label} className="flex h-14 items-center gap-1.5 border-b border-line px-2">
               <Icon className="size-3.5 text-muted" />
               {label}
             </div>
@@ -157,14 +181,11 @@ export function TimelineArea() {
               className="flex h-6 cursor-pointer items-stretch border-b border-line"
               onPointerDown={seekFromPointer}
             >
-              {Array.from({ length: TICKS }, (_, index) => (
-                <div
-                  key={index}
-                  className="relative flex-1 border-l border-[#3a423a] pl-1"
-                >
-                  {index % 5 === 0 && (
+              {Array.from({ length: TICKS }, (_, index) => index).map((tick) => (
+                <div key={tick} className="relative flex-1 border-l border-[#3a423a] pl-1">
+                  {tick % 5 === 0 && (
                     <span className="font-mono text-[11px] leading-6 text-muted">
-                      {formatTimecode((total / TICKS) * index)}
+                      {formatTimecode((total / TICKS) * tick)}
                     </span>
                   )}
                 </div>
@@ -173,26 +194,38 @@ export function TimelineArea() {
 
             <div className="relative h-14 border-b border-line" onPointerDown={seekFromPointer}>
               {clips.map((clip) => (
-                <button
-                  key={`${clip.id}-${clip.start}`}
-                  type="button"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => selectScene(clip.id)}
-                  className={cn(
-                    'absolute top-1 bottom-1 overflow-hidden rounded-clip border px-1.5 text-left text-[11px]',
-                    clip.selected
-                      ? 'border-[#4f8a6a] bg-clip text-[#e6f4ea]'
-                      : 'border-[#363d35] bg-hover text-muted',
-                    clip.id === activeSceneId && 'outline outline-1 outline-accent',
-                  )}
-                  style={{
-                    left: `${percent(clip.start)}%`,
-                    width: `${Math.max(0.5, percent(clip.end) - percent(clip.start))}%`,
-                  }}
-                  title={`${clip.title} · ${formatTimecode(clip.start)}–${formatTimecode(clip.end)}`}
-                >
-                  {clip.title}
-                </button>
+                <Tooltip key={`${clip.id}-${clip.start}`}>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onPointerDown={(event) => event.stopPropagation()}
+                      onClick={() => selectScene(clip.id)}
+                      className={cn(
+                        'absolute top-1 bottom-1 overflow-hidden rounded-clip border px-1.5 text-left text-[11px] relative',
+                        clip.selected
+                          ? 'border-[#4f8a6a] bg-clip text-[#e6f4ea]'
+                          : 'border-[#363d35] bg-hover text-muted',
+                        clip.id === activeSceneId && 'outline outline-1 outline-accent',
+                      )}
+                      style={{
+                        left: `${percent(clip.start)}%`,
+                        width: `${Math.max(0.5, percent(clip.end) - percent(clip.start))}%`,
+                      }}
+                    >
+                      {isTauri() && thumbnails[clip.id] && (
+                        <img
+                          src={convertFileSrc(thumbnails[clip.id])}
+                          alt={`Frame from ${clip.title}`}
+                          className="absolute inset-0 size-full object-cover opacity-70"
+                        />
+                      )}
+                      <span className="relative z-10 rounded bg-black/50 px-1">{clip.title}</span>
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top">
+                    {clip.title} · {formatTimecode(clip.start)}–{formatTimecode(clip.end)}
+                  </TooltipContent>
+                </Tooltip>
               ))}
 
               {centerMode === 'trim' && activeClip && (
@@ -232,6 +265,28 @@ export function TimelineArea() {
             </div>
 
             <div className="relative h-14 border-b border-line">
+              {waveform.length > 0 && (
+                <svg
+                  aria-label="Audio waveform"
+                  viewBox={`0 0 ${waveform.length} 56`}
+                  preserveAspectRatio="none"
+                  className="pointer-events-none absolute inset-x-0 bottom-0 h-full w-full text-[#82c99f] opacity-90"
+                >
+                  {waveform.map((peak, index) => {
+                    const height = Math.max(2, peak * 48);
+                    return (
+                      <rect
+                        key={`${index}-${peak.toFixed(3)}`}
+                        x={index}
+                        y={(56 - height) / 2}
+                        width="0.55"
+                        height={height}
+                        fill="currentColor"
+                      />
+                    );
+                  })}
+                </svg>
+              )}
               {voiceover.path ? (
                 <div
                   className="absolute top-1 bottom-1 left-0 flex items-center rounded-clip border border-narration bg-narration px-1.5 text-[11px] text-wave"

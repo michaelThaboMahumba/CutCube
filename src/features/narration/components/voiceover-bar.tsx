@@ -1,14 +1,26 @@
+import { Microphone, Square, UploadSimple } from '@phosphor-icons/react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
-import { Microphone, Square, UploadSimple } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
+import { errorLogContext, microphoneStartError, reportUserError } from '@/lib/errors';
 import { formatTimecode } from '@/lib/format';
+import { logger } from '@/lib/logger';
 import { notify } from '@/lib/notifications';
 import { useProjectStore } from '@/stores/project';
 
 interface VoiceoverFile {
   path: string;
   durationSeconds: number;
+}
+
+function stopTracks(stream: MediaStream) {
+  for (const track of stream.getTracks()) {
+    try {
+      track.stop();
+    } catch (error) {
+      logger.warn('Could not release microphone track', { error: errorLogContext(error) });
+    }
+  }
 }
 
 /** Record or upload a voiceover; the file is written by the Rust backend. */
@@ -34,7 +46,7 @@ export function VoiceoverBar() {
 
   useEffect(
     () => () => {
-      streamRef.current?.getTracks().forEach((track) => track.stop());
+      if (streamRef.current) stopTracks(streamRef.current);
     },
     [],
   );
@@ -51,7 +63,8 @@ export function VoiceoverBar() {
       };
 
       recorder.onstop = async () => {
-        stream.getTracks().forEach((track) => track.stop());
+        stopTracks(stream);
+        if (streamRef.current === stream) streamRef.current = null;
         const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
         setAudioUrl(URL.createObjectURL(blob));
 
@@ -64,10 +77,20 @@ export function VoiceoverBar() {
               extension: 'webm',
               root: useProjectStore.getState().projectRoot,
             });
-            setVoiceover({ recorded: true, path: file.path, durationSeconds: file.durationSeconds });
+            setVoiceover({
+              recorded: true,
+              path: file.path,
+              durationSeconds: file.durationSeconds,
+            });
             completeStep('voiceover');
           } catch (error) {
-            void notify({ title: 'Could not save the recording', body: String(error), native: false });
+            await reportUserError(error, {
+              code: 'RECORDING_SAVE_FAILED',
+              operation: 'Could not save voiceover recording',
+              title: 'Could not save the recording',
+              userMessage:
+                'The recording could not be saved. Check available storage and try again.',
+            });
           } finally {
             setBusy(false);
           }
@@ -82,7 +105,18 @@ export function VoiceoverBar() {
       setSeconds(0);
       setRecording(true);
     } catch (error) {
-      void notify({ title: 'Microphone unavailable', body: String(error), native: false });
+      if (streamRef.current) {
+        stopTracks(streamRef.current);
+        streamRef.current = null;
+      }
+      recorderRef.current = null;
+      const failure = microphoneStartError(error);
+      void reportUserError(failure, {
+        code: failure.code,
+        operation: 'Could not start voiceover recording',
+        title: 'Microphone unavailable',
+        userMessage: failure.userMessage,
+      });
     }
   };
 
@@ -116,7 +150,13 @@ export function VoiceoverBar() {
       setVoiceover({ recorded: true, path: file.path, durationSeconds: file.durationSeconds });
       completeStep('voiceover');
     } catch (error) {
-      void notify({ title: 'Could not import the audio', body: String(error), native: false });
+      await reportUserError(error, {
+        code: 'VOICEOVER_IMPORT_FAILED',
+        operation: 'Could not import voiceover audio',
+        title: 'Could not import the audio',
+        userMessage:
+          'The audio could not be imported. Choose a supported audio file and try again.',
+      });
     } finally {
       setBusy(false);
     }
@@ -158,7 +198,10 @@ export function VoiceoverBar() {
           : 'No voiceover yet'}
       </span>
 
-      {audioUrl && <audio controls src={audioUrl} className="ml-auto h-6 max-w-52" />}
+      {audioUrl && (
+        // biome-ignore lint/a11y/useMediaCaption: Audio-only local recording preview; the transcript is edited in the script step.
+        <audio controls src={audioUrl} className="ml-auto h-6 max-w-52" />
+      )}
     </div>
   );
 }

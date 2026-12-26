@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 use std::fs;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager};
 
@@ -147,10 +147,7 @@ pub async fn project_save(
 
 /// Reads the last saved project document.
 #[tauri::command]
-pub async fn project_load(
-    app: AppHandle,
-    root: Option<String>,
-) -> Result<Option<String>, String> {
+pub async fn project_load(app: AppHandle, root: Option<String>) -> Result<Option<String>, String> {
     let path = project_db_path(&app, root.as_deref())?;
     // A missing database just means "nothing saved yet"; do not create folders
     // for a project root that may have been moved or deleted.
@@ -376,6 +373,20 @@ pub struct Thumbnail {
     path: String,
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Waveform {
+    peaks: Vec<f32>,
+    sample_count: usize,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtractedFrame {
+    path: String,
+    time: f64,
+}
+
 /// Extracts one small frame per scene with FFmpeg and returns the cached file paths.
 #[tauri::command]
 pub async fn generate_thumbnails(
@@ -470,6 +481,148 @@ pub async fn generate_thumbnails(
     })
     .await
     .map_err(|error| format!("Thumbnail task failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn generate_waveform(app: AppHandle, path: String) -> Result<Waveform, String> {
+    let source = PathBuf::from(&path);
+    if !source.is_file() {
+        return Err("The selected audio or video file is missing.".into());
+    }
+
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("Could not find the app cache: {error}"))?
+        .join("cutcube");
+    let objects_dir = cache.join("objects");
+    let db_path = cache.join("cutcube.db");
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let mtime = source_mtime(&source);
+        let cache = ArtifactCache::open(&db_path, &objects_dir)?;
+        let variant = "400-peaks-v1";
+        if let Some(cached) = cache.get("waveforms", &path, mtime, variant)? {
+            let bytes = fs::read(cached).map_err(|error| error.to_string())?;
+            let peaks = bytes
+                .chunks_exact(4)
+                .map(|chunk| f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]))
+                .collect::<Vec<_>>();
+            return Ok(Waveform { sample_count: peaks.len(), peaks });
+        }
+
+        let ffmpeg = media::ffmpeg_path()?;
+        let status = Command::new(&ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-i"])
+            .arg(&source)
+            .args([
+                "-map",
+                "0:a:0",
+                "-ac",
+                "1",
+                "-ar",
+                "4000",
+                "-f",
+                "f32le",
+            ])
+            .arg("-")
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|error| format!("Could not start waveform analysis: {error}"))?
+            .wait_with_output()
+            .map_err(|error| format!("Could not read waveform audio: {error}"))?;
+
+        if !status.status.success() {
+            return Err("This file has no readable audio track.".into());
+        }
+
+        let mut peaks = Vec::with_capacity(400);
+        let chunk_size = status.stdout.len().div_ceil(400);
+        if chunk_size == 0 {
+            return Err("No audio samples were found.".into());
+        }
+        for chunk in status.stdout.chunks(chunk_size.max(4)) {
+            if chunk.len() < 4 {
+                continue;
+            }
+            let peak = chunk
+                .chunks_exact(4)
+                .take_while(|sample| sample.len() == 4)
+                .map(|sample| f32::from_le_bytes([sample[0], sample[1], sample[2], sample[3]]).abs())
+                .fold(0.0_f32, f32::max);
+            peaks.push(peak.min(1.0));
+        }
+
+        let mut bytes = Vec::with_capacity(peaks.len() * 4);
+        for peak in &peaks {
+            bytes.extend_from_slice(&peak.to_le_bytes());
+        }
+        let _ = cache.put("waveforms", &path, mtime, variant, "f32", &bytes)?;
+        Ok(Waveform { sample_count: peaks.len(), peaks })
+    })
+    .await
+    .map_err(|error| format!("Waveform task failed: {error}"))?
+}
+
+#[tauri::command]
+pub async fn extract_preview_frame(
+    app: AppHandle,
+    path: String,
+    time: f64,
+) -> Result<ExtractedFrame, String> {
+    let source = PathBuf::from(&path);
+    if !source.is_file() {
+        return Err("The selected video file is missing.".into());
+    }
+
+    let cache = app
+        .path()
+        .app_cache_dir()
+        .map_err(|error| format!("Could not find the app cache: {error}"))?
+        .join("cutcube");
+    let objects_dir = cache.join("objects");
+    let db_path = cache.join("cutcube.db");
+
+    tauri::async_runtime::spawn_blocking(move || {
+        let mtime = source_mtime(&source);
+        let stamp = (time.max(0.0) * 1000.0).round() as i64;
+        let variant = format!("frame-{stamp}-v1");
+        let cache = ArtifactCache::open(&db_path, &objects_dir)?;
+        if let Some(cached) = cache.get("frames", &path, mtime, &variant)? {
+            return Ok(ExtractedFrame { path: cached.to_string_lossy().to_string(), time: time.max(0.0) });
+        }
+
+        let ffmpeg = media::ffmpeg_path()?;
+        let temporary = std::env::temp_dir().join(format!(
+            "cutcube-frame-{}-{}.jpg",
+            std::process::id(),
+            SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or(0)
+        ));
+        let status = Command::new(ffmpeg)
+            .args(["-hide_banner", "-loglevel", "error", "-ss"])
+            .arg(format!("{:.3}", time.max(0.0)))
+            .args(["-i"])
+            .arg(&source)
+            .args(["-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", "-y"])
+            .arg(&temporary)
+            .status()
+            .map_err(|error| format!("Could not run frame extraction: {error}"))?;
+        if !status.success() || !temporary.is_file() {
+            let _ = fs::remove_file(&temporary);
+            return Err("Could not extract a frame from this video.".into());
+        }
+
+        let bytes = fs::read(&temporary).map_err(|error| error.to_string())?;
+        let stored = cache.put("frames", &path, mtime, &variant, "jpg", &bytes)?;
+        let _ = fs::remove_file(&temporary);
+        Ok(ExtractedFrame { path: stored.to_string_lossy().to_string(), time: time.max(0.0) })
+    })
+    .await
+    .map_err(|error| format!("Frame extraction failed: {error}"))?
 }
 
 #[derive(Serialize)]
@@ -962,7 +1115,8 @@ mod tests {
 
     #[test]
     fn skips_the_project_workspace_when_scanning() {
-        let dir = std::env::temp_dir().join(format!("cutcube-workspace-scan-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("cutcube-workspace-scan-{}", std::process::id()));
         fs::create_dir_all(dir.join(".cutcube/renders")).unwrap();
         fs::write(dir.join("clip.mp4"), b"x").unwrap();
         fs::write(dir.join(".cutcube/renders/preview.mp4"), b"x").unwrap();
