@@ -18,6 +18,7 @@ import {
 } from '@phosphor-icons/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { BillingSection } from '@/features/billing/components/billing-section';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -28,6 +29,7 @@ import {
 } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { useConnection } from '@/hooks/use-connection';
+
 import { APP_VERSION } from '@/lib/app-info';
 import { baseName } from '@/lib/format';
 import { openExternal } from '@/lib/links';
@@ -540,37 +542,8 @@ export function SettingsScreen() {
         {
           id: 'plan',
           title: 'Plan and usage',
-          rows: [
-            {
-              id: 'plan-name',
-              name: 'Current plan',
-              description: 'One movie is included for free.',
-              control: <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">Free</span>,
-            },
-            {
-              id: 'plan-usage',
-              name: 'Cloud AI usage',
-              description: 'Usage isn’t available until billing is connected.',
-              control: <span className="text-xs text-muted-foreground">Unavailable</span>,
-            },
-            {
-              id: 'plan-actions',
-              name: 'Manage billing',
-              description: 'Upgrade, change plan or update payment details.',
-              control: (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    toast('Billing isn’t connected yet', {
-                      description: 'Plans and payments will be available in a later update.',
-                    })
-                  }
-                >
-                  Upgrade
-                </Button>
-              ),
-            },
-          ],
+          rows: [],
+          block: <BillingSection />,
         },
       ],
     },
@@ -802,6 +775,10 @@ export function SettingsScreen() {
             <p>
               Video processing uses an FFmpeg build licensed under the GPL. FFmpeg is
               distributed with its own licence and source availability terms.
+            </p>
+            <p>
+              Billing screens are adapted from the Dodo Payments Billing SDK, licensed under
+              GPL-3.0.
             </p>
             <p>Full licence texts ship with the application and its dependencies.</p>
           </div>
