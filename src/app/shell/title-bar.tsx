@@ -15,6 +15,7 @@ import {
 import { isTauri } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { ReactNode } from 'react';
+import { ProfileMenu } from '@/app/shell/profile-menu';
 import { IconButton } from '@/components/shared/controls';
 import {
   DropdownMenu,
@@ -27,7 +28,7 @@ import { runCommand } from '@/lib/commands';
 
 interface AppMenuEntry {
   type?: 'separator';
-  id?: string;
+  id: string;
   label?: string;
   icon?: ReactNode;
 }
@@ -44,7 +45,7 @@ const APP_MENU: AppMenuEntry[] = [
     icon: <Sparkle className="size-4" />,
   },
   { id: 'app.about', label: 'About us', icon: <Info className="size-4" /> },
-  { type: 'separator' },
+  { id: 'separator-top', type: 'separator' },
   {
     id: 'app.send-feedback',
     label: 'Send feedback',
@@ -56,7 +57,7 @@ const APP_MENU: AppMenuEntry[] = [
     label: 'Contact support',
     icon: <Lifebuoy className="size-4" />,
   },
-  { type: 'separator' },
+  { id: 'separator-bottom', type: 'separator' },
   { id: 'app.settings', label: 'Settings', icon: <Gear className="size-4" /> },
   {
     id: 'app.preferences',
@@ -74,11 +75,11 @@ export function AppMenu() {
         </IconButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="min-w-56">
-        {APP_MENU.map((item, index) =>
+        {APP_MENU.map((item) =>
           item.type === 'separator' ? (
-            <DropdownMenuSeparator key={`separator-${index}`} />
+            <DropdownMenuSeparator key={item.id} />
           ) : (
-            <DropdownMenuItem key={item.id} onSelect={() => item.id && runCommand(item.id)}>
+            <DropdownMenuItem key={item.id} onSelect={() => runCommand(item.id)}>
               {item.icon}
               {item.label}
             </DropdownMenuItem>
@@ -95,7 +96,11 @@ function WindowControls() {
 
   return (
     <div className="flex h-full items-center">
-      <IconButton label="Minimize" className="rounded-none" onClick={() => void appWindow.minimize()}>
+      <IconButton
+        label="Minimize"
+        className="rounded-none"
+        onClick={() => void appWindow.minimize()}
+      >
         <Minus className="size-3.5" />
       </IconButton>
       <IconButton
@@ -134,7 +139,8 @@ export function TitleBar({ title, subtitle, primaryAction }: TitleBarProps) {
       <div className="flex-1 self-stretch" data-tauri-drag-region />
 
       {primaryAction}
-      <div className="w-3" />
+      <ProfileMenu />
+      <div className="w-1" />
       <WindowControls />
     </header>
   );

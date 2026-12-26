@@ -17,6 +17,7 @@ export interface Plan {
   type?: 'monthly' | 'payg';
   currency?: string;
   monthlyPrice: string;
+  originalMonthlyPrice?: string;
   yearlyPrice?: string;
   buttonText: string;
   badge?: string;
@@ -52,6 +53,7 @@ export const plans: Plan[] = [
     currency: '$',
     monthlyPrice: '0',
     buttonText: 'Add credits',
+    badge: 'Pay as you go',
     features: [
       feature('Full access to video editing tools'),
       feature('Edit and export your videos'),
@@ -59,6 +61,9 @@ export const plans: Plan[] = [
       feature('Pay for AI voiceovers as you use them'),
       feature('Pay for AI transcription as you use it'),
       feature('Keep your projects on your device'),
+      feature('Zen credit top-up: Lite 10k credits – $1.00'),
+      feature('Zen credit top-up: Flash 50k credits – $5.00'),
+      feature('Zen credit top-up: Drive 100k credits – $10.00'),
     ],
   },
   {
@@ -88,7 +93,7 @@ export const plans: Plan[] = [
     monthlyPrice: '30',
     buttonText: 'Choose Pro',
     highlight: true,
-    badge: 'More capacity',
+    badge: 'Popular',
     features: [
       feature('Everything in Go'),
       feature('Higher monthly AI transcription allowance'),
@@ -100,8 +105,21 @@ export const plans: Plan[] = [
   },
 ];
 
-export const planById = (id: string): Plan | undefined =>
-  plans.find((plan) => plan.id === id);
+export const planById = (id: string): Plan | undefined => plans.find((plan) => plan.id === id);
+
+/** Price amount as displayed on cards and dialogs, resolved from published config. */
+export function planAmountLabel(plan: Plan): string {
+  const raw = plan.monthlyPrice.trim();
+  const numeric = Number(raw);
+  return raw !== '' && Number.isFinite(numeric)
+    ? `${plan.currency ?? '$'}${raw}`
+    : plan.monthlyPrice;
+}
+
+export function planPriceLabel(plan: Plan): string {
+  if (plan.type === 'payg') return 'Pay as you go';
+  return `${planAmountLabel(plan)} / month`;
+}
 
 export const pricingNotes = [
   'Local transcription runs on your computer and does not use your cloud allowance.',

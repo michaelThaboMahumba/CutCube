@@ -23,6 +23,32 @@
 
   --cc-radius: 4px;
   --cc-radius-sm: 3px;
+
+  color-scheme: dark;
+}
+
+/* Light theme palette. The mint accent deepens for contrast on pale surfaces. */
+:root[data-theme="light"] {
+  --cc-bg: #f3f6f2;
+  --cc-panel: #ffffff;
+  --cc-bar: #e8eee7;
+  --cc-line: #d0dad1;
+  --cc-control: #bcc9be;
+  --cc-ink: #172018;
+  --cc-muted: #5c6c60;
+  --cc-accent: #16774a;
+  --cc-accent-ink: #f7fff9;
+  --cc-clip-video: #4d8d6a;
+  --cc-narration: #42718c;
+  --cc-narration-wave: #2d6c91;
+  --cc-warning: #8a6212;
+  --cc-danger: #b03a2e;
+
+  --cc-hover: #e3ebe2;
+  --cc-active: #d6e7da;
+  --cc-track: #e9efea;
+
+  color-scheme: light;
 }
 
 @theme inline {

@@ -9,7 +9,13 @@ export interface DispatcherDeps {
 }
 
 /** At-least-once outbox delivery. Consumers deduplicate on `event_id`. */
-export async function handle(_req: Request, deps: DispatcherDeps): Promise<Response> {
+export async function handle(req: Request, deps: DispatcherDeps): Promise<Response> {
+  const expectedToken = deps.env.OUTBOX_DISPATCH_TOKEN;
+  if (!expectedToken) return new Response('Dispatcher is not configured', { status: 503 });
+  if (req.headers.get('Authorization') !== `Bearer ${expectedToken}`) {
+    return new Response('Unauthorized', { status: 401 });
+  }
+
   const events = await deps.repo.claimOutboxBatch(50);
   const target = deps.env.OUTBOX_CONSUMER_URL;
   const fetchImpl = deps.fetchImpl ?? fetch;

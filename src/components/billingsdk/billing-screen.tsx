@@ -9,6 +9,7 @@ export interface BillingScreenProps {
   renewalDate?: string;
   totalBalance?: string;
   allowanceResetDate?: string;
+  statusNote?: string;
   onViewPlans?: () => void;
   onCancelPlan?: () => void;
   onBuyCredits?: () => void;
@@ -22,6 +23,7 @@ export function BillingScreen({
   renewalDate,
   totalBalance,
   allowanceResetDate,
+  statusNote,
   onViewPlans,
   onCancelPlan,
   onBuyCredits,
@@ -47,9 +49,8 @@ export function BillingScreen({
             )}
           </div>
         </div>
-        {renewalDate && (
-          <p className="text-xs text-muted-foreground">Renews on {renewalDate}</p>
-        )}
+        {renewalDate && <p className="text-xs text-muted-foreground">Renews on {renewalDate}</p>}
+        {statusNote && <p className="text-xs text-warning">{statusNote}</p>}
         {allowanceResetDate && (
           <p className="text-xs text-muted-foreground">
             Monthly allowances reset on {allowanceResetDate}.

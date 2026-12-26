@@ -1,9 +1,7 @@
-import { Check } from '@phosphor-icons/react';
-import { Badge } from '@/components/ui/badge';
+import { Check, Star } from '@phosphor-icons/react';
 import { Button } from '@/components/ui/button';
-import { Separator } from '@/components/ui/separator';
+import { type Plan, planAmountLabel } from '@/lib/billingsdk-config';
 import { cn } from '@/lib/utils';
-import type { Plan } from '@/lib/billingsdk-config';
 
 export interface PricingTableOneProps {
   className?: string;
@@ -11,15 +9,18 @@ export interface PricingTableOneProps {
   title?: string;
   description?: string;
   onPlanSelect?: (planId: string) => void;
+  currentPlanId?: string;
   size?: 'small' | 'medium' | 'large';
   theme?: 'minimal' | 'classic';
   disabled?: boolean;
 }
 
-function formatPrice(plan: Plan) {
-  if (plan.type === 'payg') return 'Pay as you go';
-  const numeric = Number(plan.monthlyPrice);
-  return Number.isFinite(numeric) ? `${plan.currency ?? '$'}${numeric.toFixed(2)}` : plan.monthlyPrice;
+function originalPrice(plan: Plan): string | null {
+  if (!plan.originalMonthlyPrice) return null;
+  const raw = plan.originalMonthlyPrice.trim();
+  return raw.startsWith('$') || raw.startsWith('€') || raw.startsWith('£')
+    ? raw
+    : `${plan.currency ?? '$'}${raw}`;
 }
 
 export function PricingTableOne({
@@ -28,11 +29,10 @@ export function PricingTableOne({
   title,
   description,
   onPlanSelect,
-  size = 'small',
+  currentPlanId,
+  size = 'medium',
   disabled = false,
 }: PricingTableOneProps) {
-  const padding = size === 'large' ? 'p-4' : size === 'medium' ? 'p-3' : 'p-2.5';
-
   return (
     <section className={cn('flex flex-col gap-4', className)}>
       {(title || description) && (
@@ -42,55 +42,78 @@ export function PricingTableOne({
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        {plans.map((plan) => (
-          <div
-            key={plan.id}
-            className={cn(
-              'flex flex-col rounded-control border border-line bg-bar',
-              plan.highlight && 'border-primary/40',
-              padding,
-            )}
-          >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-medium">{plan.title}</span>
-              {plan.badge && (
-                <Badge variant="secondary" className="text-[10px]">
-                  {plan.badge}
-                </Badge>
-              )}
-            </div>
-
-            <div className="mt-2 flex items-baseline gap-1">
-              <span className="text-lg font-semibold tracking-tight">{formatPrice(plan)}</span>
-              {plan.type === 'monthly' && (
-                <span className="text-xs text-muted-foreground">/ month</span>
-              )}
-            </div>
-            <p className="mt-0.5 text-xs text-muted-foreground">{plan.description}</p>
-
-            <Separator className="my-3" />
-
-            <ul className="flex-1 space-y-1.5 text-xs text-muted-foreground">
-              {plan.features.map((feature, index) => (
-                <li key={`${plan.id}-${index}`} className="flex items-start gap-1.5">
-                  <Check className="mt-0.5 size-3 shrink-0 text-primary" weight="bold" />
-                  <span>{feature.name}</span>
-                </li>
-              ))}
-            </ul>
-
-            <Button
-              className="mt-4 w-full"
-              size="sm"
-              disabled={disabled}
-              onClick={() => onPlanSelect?.(plan.id)}
-              aria-label={`Select ${plan.title}`}
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          size === 'large' ? 'lg:grid-cols-3' : 'md:grid-cols-3',
+        )}
+      >
+        {plans.map((plan) => {
+          const current = currentPlanId === plan.id;
+          const oldPrice = originalPrice(plan);
+          const isPayg = plan.type === 'payg';
+          return (
+            <article
+              key={plan.id}
+              className={cn('pricing-card', plan.highlight && 'pricing-card-featured')}
             >
-              {plan.buttonText}
-            </Button>
-          </div>
-        ))}
+              {current && (
+                <span className="absolute top-3 right-3 z-10 rounded-full border border-primary/50 bg-panel/85 px-2 py-0.5 text-[10px] font-medium text-primary">
+                  Current plan
+                </span>
+              )}
+
+              <div className="flex flex-wrap items-center gap-2 pr-14">
+                <h3 className="text-[26px] leading-none font-medium tracking-tight text-ink">
+                  {plan.title}
+                </h3>
+                {plan.badge && (
+                  <span className="rounded-full border border-muted/40 px-2.5 py-0.5 text-[10px] font-medium text-muted">
+                    {plan.badge}
+                  </span>
+                )}
+              </div>
+              <p className="mt-2 min-h-[34px] text-[12px] leading-snug text-muted">
+                {plan.description}
+              </p>
+
+              <div className="mt-6 flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
+                <span className="text-[30px] leading-none font-medium tracking-tight text-ink">
+                  {planAmountLabel(plan)}
+                </span>
+                <span className="text-[13px] text-muted">{isPayg ? 'credits' : '/ month'}</span>
+                {oldPrice && (
+                  <span className="ml-1 text-[13px] text-muted/70 line-through">{oldPrice}</span>
+                )}
+              </div>
+
+              <Button
+                variant="secondary"
+                className="mt-5 h-10 w-full rounded-[10px] border-line bg-control/55 text-[13px] font-medium text-ink hover:bg-control"
+                disabled={disabled || current}
+                onClick={() => onPlanSelect?.(plan.id)}
+                aria-label={current ? `${plan.title} is your current plan` : `Select ${plan.title}`}
+              >
+                {current ? 'Current plan' : plan.buttonText}
+              </Button>
+
+              <ul className="mt-6 flex-1 space-y-3 text-[12px] leading-snug text-muted">
+                {plan.features.map((feature, index) => (
+                  <li key={`${plan.id}-${feature.name}`} className="flex items-start gap-2.5">
+                    {index === 0 ? (
+                      <Star className="mt-0.5 size-3.5 shrink-0 text-ink" weight="regular" />
+                    ) : (
+                      <Check className="mt-0.5 size-3.5 shrink-0 text-muted" weight="bold" />
+                    )}
+                    <span className={cn(index === 0 && 'font-medium text-ink')}>
+                      {feature.name}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </article>
+          );
+        })}
       </div>
     </section>
   );

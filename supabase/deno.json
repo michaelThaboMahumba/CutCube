@@ -8,7 +8,7 @@
     "standardwebhooks": "npm:standardwebhooks@1.4.2"
   },
   "tasks": {
-    "test": "deno test --allow-env --allow-read --allow-net=jsr.io,registry.npmjs.org tests/edge_functions_test.ts",
+    "test": "deno test --allow-env --allow-read --allow-net=jsr.io,registry.npmjs.org tests/edge_functions_test.ts tests/manage_subscription_test.ts",
     "lint": "deno lint",
     "fmt:check": "deno fmt --check"
   },

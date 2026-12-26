@@ -1,0 +1,86 @@
+/* Pricing cards matching the billing reference: dark rounded surfaces with a
+   soft top gradient band and generous spacing. Colours come from theme tokens
+   so both dark and light themes stay legible. */
+
+.pricing-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--cc-line);
+  border-radius: 18px;
+  background: var(--cc-panel);
+  padding: 24px 20px 22px;
+  text-align: left;
+  isolation: isolate;
+}
+
+.pricing-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 150px;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      95% 120% at 30% 0%,
+      color-mix(in srgb, var(--cc-ink) 26%, transparent) 0%,
+      transparent 58%
+    ),
+    radial-gradient(
+      70% 100% at 85% 10%,
+      color-mix(in srgb, var(--cc-accent) 22%, transparent) 0%,
+      transparent 65%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--cc-control) 60%, transparent) 0%,
+      transparent 100%
+    );
+}
+
+.pricing-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 22%,
+    color-mix(in srgb, var(--cc-panel) 70%, transparent) 46%,
+    var(--cc-panel) 62%
+  );
+}
+
+.pricing-card-featured {
+  border-color: color-mix(in srgb, var(--cc-accent) 62%, var(--cc-line));
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cc-accent) 20%, transparent),
+    0 18px 40px -32px color-mix(in srgb, var(--cc-accent) 55%, transparent);
+}
+
+[data-theme="light"] .pricing-card {
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--cc-ink) 8%, transparent);
+}
+
+[data-theme="light"] .pricing-card::before {
+  background:
+    radial-gradient(
+      95% 120% at 30% 0%,
+      color-mix(in srgb, var(--cc-accent) 34%, transparent) 0%,
+      transparent 62%
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--cc-control) 62%, transparent) 0%,
+      transparent 100%
+    );
+}
+
+[data-theme="light"] .pricing-card-featured {
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--cc-accent) 22%, transparent),
+    0 12px 28px -22px color-mix(in srgb, var(--cc-accent) 45%, transparent);
+}

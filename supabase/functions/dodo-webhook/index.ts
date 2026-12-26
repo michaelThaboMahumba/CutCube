@@ -111,6 +111,23 @@ export async function handle(req: Request, deps: WebhookDeps): Promise<Response>
       }
       return json(await deps.repo.applyZenTopup(args), 200, req);
     }
+    if (event.type === 'refund.succeeded' || event.type === 'refund.failed') {
+      const refundId = typeof data.refund_id === 'string' ? data.refund_id : null;
+      if (!refundId) {
+        return json({ received: true, status: 'ignored', reason: 'missing_refund_id' }, 200, req);
+      }
+      return json(
+        await deps.repo.applyRefundEvent({
+          dodoRefundId: refundId,
+          status: event.type === 'refund.succeeded' ? 'succeeded' : 'failed',
+          providerStatus: typeof data.status === 'string' ? data.status : null,
+          amountMinorUnits: typeof data.amount === 'number' ? data.amount : null,
+          currency: typeof data.currency === 'string' ? data.currency : null,
+        }),
+        200,
+        req,
+      );
+    }
     return json({ received: true, status: 'ignored' }, 200, req);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);

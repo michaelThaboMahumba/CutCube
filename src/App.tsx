@@ -3,11 +3,13 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { TitleBar } from '@/app/shell/title-bar';
 import { useAppCommands } from '@/commands/use-app-commands';
+import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { useHotkeys } from '@/hooks/use-hotkeys';
 import { useMenuEvents } from '@/hooks/use-menu-events';
 import { useProjectAutosave } from '@/hooks/use-project-autosave';
+import { useThemeSync } from '@/hooks/use-theme-sync';
 import { setLogLevel } from '@/lib/logger';
 import { restoreLastProject } from '@/lib/project-persistence';
 import { isSupabaseConfigured } from '@/lib/supabase';
@@ -28,7 +30,9 @@ const SettingsScreen = lazy(() =>
   import('@/screens/settings-screen').then((module) => ({ default: module.SettingsScreen })),
 );
 const ReleaseNotesScreen = lazy(() =>
-  import('@/screens/release-notes-screen').then((module) => ({ default: module.ReleaseNotesScreen })),
+  import('@/screens/release-notes-screen').then((module) => ({
+    default: module.ReleaseNotesScreen,
+  })),
 );
 const CommandPalette = lazy(() =>
   import('@/components/command-palette').then((module) => ({ default: module.CommandPalette })),
@@ -64,6 +68,7 @@ function AppShell() {
   const autoCheckUpdates = usePreferencesStore((state) => state.preferences.autoCheckUpdates);
   const openLastProject = usePreferencesStore((state) => state.preferences.openLastProject);
   const hasProject = useProjectStore((state) => state.assets.length > 0);
+  const view = useProjectStore((state) => state.view);
   const [startupReady, setStartupReady] = useState(isSettingsWindow || isReleaseNotesWindow);
 
   const paletteOpen = useUIStore((state) => state.paletteOpen);
@@ -161,6 +166,30 @@ function AppShell() {
     );
   }
 
+  if (view === 'settings') {
+    return (
+      <div className="flex h-screen flex-col overflow-hidden bg-app text-ink">
+        <TitleBar
+          title="Settings"
+          primaryAction={
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => useProjectStore.getState().setView('launch')}
+            >
+              Back
+            </Button>
+          }
+        />
+        <main className="min-h-0 flex-1 overflow-hidden">
+          <Suspense fallback={null}>
+            <SettingsScreen />
+          </Suspense>
+        </main>
+      </div>
+    );
+  }
+
   return (
     <>
       <Suspense fallback={<ShellFallback />}>
@@ -179,6 +208,7 @@ function AppShell() {
 }
 
 export default function App() {
+  useThemeSync();
   return (
     <TooltipProvider>
       <AppShell />

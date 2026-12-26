@@ -33,6 +33,7 @@ describe('CutCube billing schema foundation', () => {
       '20261226000003_reservations_ledger_state.sql',
       '20261226000004_billing_functions.sql',
       '20261226000005_retire_legacy_usage.sql',
+      '20261226000006_billing_management.sql',
     ]);
 
     const publicTables = await db.query<{ relname: string; relrowsecurity: boolean }>(

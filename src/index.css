@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
+@import "./styles/billing.css";
 
 @layer base {
   * {
@@ -14,7 +15,7 @@
 
   body {
     @apply bg-app text-ink antialiased;
-    font: 13px/1.4 var(--font-sans);
+    font: 13px / 1.4 var(--font-sans);
     overflow: hidden;
   }
 

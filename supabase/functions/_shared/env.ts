@@ -1,4 +1,5 @@
-export type Plan = 'free' | 'creator' | 'studio';
+export type Plan = 'go' | 'zen' | 'pro';
+
 export type Feature = 'cloud_ai' | 'voiceover';
 
 export interface Env {
@@ -12,6 +13,7 @@ export interface Env {
   DODO_PRODUCT_PLAN_MAP?: string;
   CUTCUBE_CHECKOUT_RETURN_URL?: string;
   OUTBOX_CONSUMER_URL?: string;
+  OUTBOX_DISPATCH_TOKEN?: string;
 }
 
 export function readEnv(): Env {
@@ -23,7 +25,7 @@ export function dodoEnvironment(env: Env): 'test_mode' | 'live_mode' {
   return env.DODO_PAYMENTS_ENVIRONMENT === 'live_mode' ? 'live_mode' : 'test_mode';
 }
 
-const VALID_PLANS: readonly Plan[] = ['free', 'creator', 'studio'];
+const VALID_PLANS: readonly Plan[] = ['go', 'zen', 'pro'];
 
 export function productPlanMap(env: Env): Record<string, Plan> {
   if (!env.DODO_PRODUCT_PLAN_MAP) return {};
@@ -33,7 +35,7 @@ export function productPlanMap(env: Env): Record<string, Plan> {
   }
   const map: Record<string, Plan> = {};
   for (const [productId, plan] of Object.entries(parsed as Record<string, unknown>)) {
-    if (plan === 'free' || VALID_PLANS.includes(plan as Plan)) {
+    if (VALID_PLANS.includes(plan as Plan)) {
       map[productId] = plan as Plan;
     }
   }
