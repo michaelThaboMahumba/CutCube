@@ -218,7 +218,7 @@ supabase/.branches/
 
 Keep these tracked:
 
-supabase/migrations/
+# supabase/migrations/ — tracked via CI/db push, not git (opencode AGENTS.md)
 
 supabase/config.toml
 
