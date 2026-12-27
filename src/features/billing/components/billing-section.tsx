@@ -33,6 +33,7 @@ import {
 import { openExternal } from '@/lib/links';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/auth';
+import type { BillingSummary } from '@/lib/billing-api';
 
 function formatDate(value?: string | null) {
   if (!value) return undefined;
@@ -59,6 +60,10 @@ function displayPlan(plan: string): Plan {
   );
 }
 
+function isPlanMonthly(planId: string | undefined): boolean {
+  return planId === 'go' || planId === 'pro';
+}
+
 export function BillingSection() {
   const session = useAuthStore((state) => state.session);
   const summary = useBillingSummary();
@@ -72,13 +77,45 @@ export function BillingSection() {
     null,
   );
 
-  if (!isSupabaseConfigured || !session) {
+  if (!isSupabaseConfigured) {
+    return <p className="py-2 text-xs text-muted-foreground">Billing is not available in this build.</p>;
+  }
+
+  const data: BillingSummary = summary.data ?? ({ plan: 'free', status: 'inactive', allowances: [] } as BillingSummary);
+  const allowances = data.allowances;
+
+  if (!session) {
+    // Show pricing cards for unauthenticated users to browse plans,
+    // rather than just a sign-in wall. They can click "Choose Go"/"Choose Pro"
+    // to start the sign-up flow.
+    const plan = displayPlan(data.plan ?? 'zen');
+
     return (
-      <p className="py-2 text-xs text-muted-foreground">
-        {isSupabaseConfigured
-          ? 'Sign in to see your plan and usage.'
-          : 'Billing is not available in this build.'}
-      </p>
+      <div className="space-y-6 pt-2">
+        <BillingScreen
+          planName={plan.title}
+          planPrice={plan.monthlyPrice}
+          renewalDate={undefined}
+          statusNote={undefined}
+          totalBalance={data.zenBalance != null ? `${data.zenBalance.toLocaleString()} credits` : undefined}
+          allowanceResetDate={undefined}
+          onViewPlans={() => setShowPlans(true)}
+        />
+        {data.allowances.length > 0 && (
+          <UsageMeter variant="circle" size="sm" title="Monthly usage" usage={data.allowances} />
+        )}
+        <PricingTableOne
+          plans={plans}
+          currentPlanId={data.plan !== 'none' ? data.plan : undefined}
+          onPlanSelect={(planId) => openCheckout(planId)}
+        />
+        <ul className="space-y-1 text-xs text-muted-foreground">
+          {pricingNotes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+        <BillingHistoryPanel />
+      </div>
     );
   }
 
@@ -96,10 +133,11 @@ export function BillingSection() {
     );
   }
 
-  const data = summary.data;
   const managed = management.data;
-  const plan = displayPlan(managed?.plan && data.plan === 'none' ? managed.plan : data.plan);
-  const isSubscription = plan.id === 'go' || plan.id === 'pro';
+  const plan = displayPlan(
+    managed?.plan !== undefined && data.plan === 'none' ? managed.plan : (data.plan ?? 'free'),
+  );
+  const isMonthly = isPlanMonthly(data.plan as string | undefined);
   const subscriptionPlans = plans.filter((item) => item.type === 'monthly');
   const cancelled = Boolean(
     managed?.cancel_at_next_billing_date || managed?.status === 'cancelled',
@@ -107,21 +145,21 @@ export function BillingSection() {
   const manageable = Boolean(managed?.has_subscription && managed.dodo_subscription_id);
   const accessEnds = formatDate(managed?.access_until ?? managed?.current_period_end);
   const nextBilling = formatDate(managed?.next_billing_date ?? data.renewalDate);
-  const savedMethod = history.data?.paymentMethods[0];
+  const savedMethod = history.data?.paymentMethods?.[0];
   const paymentMethod = savedMethod
     ? savedMethod.brand && savedMethod.last4
       ? `${savedMethod.brand} ending in ${savedMethod.last4}`
-      : savedMethod.type.replace(/_/g, ' ')
-    : data.paymentMethod;
-  const price = isSubscription ? `${planAmountLabel(plan)} / month` : undefined;
+      : savedMethod.type?.replace(/_/g, ' ') ?? ''
+    : data?.paymentMethod ?? '';
+  const price = isMonthly ? `${planAmountLabel(plan)} / month` : undefined;
 
   const currentPlan: CurrentPlan = {
     plan,
-    type: isSubscription ? 'monthly' : 'payg',
+    type: isMonthly ? 'monthly' : 'payg',
     price,
     nextBillingDate: nextBilling,
     paymentMethod,
-    status: cancelled ? 'cancelled' : (data.status ?? (isSubscription ? 'active' : 'inactive')),
+    status: cancelled ? 'cancelled' : (data?.status ?? (isMonthly ? 'active' : 'inactive')),
   };
 
   const openCheckout = (planId: string, title?: string) => {
@@ -171,19 +209,17 @@ export function BillingSection() {
             : undefined
         }
         totalBalance={
-          data.zenBalance && data.zenBalance > 0
-            ? `${data.zenBalance.toLocaleString()} credits`
-            : undefined
+          data.zenBalance != null ? `${data.zenBalance.toLocaleString()} credits` : undefined
         }
-        allowanceResetDate={formatDate(data.periodEnd)}
-        onViewPlans={!isSubscription ? () => setShowPlans((open) => !open) : undefined}
+        allowanceResetDate={formatDate(data?.periodEnd)}
+        onViewPlans={!isMonthly ? () => setShowPlans((open) => !open) : undefined}
       />
 
-      {data.allowances.length > 0 && (
-        <UsageMeter variant="circle" size="sm" title="Monthly usage" usage={data.allowances} />
+      {allowances.length > 0 && (
+        <UsageMeter variant="circle" size="sm" title="Monthly usage" usage={allowances} />
       )}
 
-      {isSubscription && (
+      {isMonthly && (
         <SubscriptionManagement
           currentPlan={currentPlan}
           cancelSubscription={
@@ -219,11 +255,11 @@ export function BillingSection() {
         />
       )}
 
-      {(!isSubscription || showPlans) && (
+      {!isMonthly || showPlans && (
         <div className="space-y-3">
           <PricingTableOne
             plans={plans}
-            currentPlanId={data.plan !== 'none' ? data.plan : undefined}
+            currentPlanId={data?.plan !== 'none' ? data.plan : undefined}
             onPlanSelect={(planId) => openCheckout(planId)}
           />
           <ul className="space-y-1 text-xs text-muted-foreground">
@@ -253,7 +289,7 @@ export function BillingSection() {
             onProceed={(method: CheckoutMethod) => void proceedToCheckout(method)}
             busy={checkout.isPending}
             onManagePaymentMethods={
-              data.paymentMethodsUrl
+              data?.paymentMethodsUrl
                 ? () => void openExternal(data.paymentMethodsUrl as string)
                 : undefined
             }
