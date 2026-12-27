@@ -101,6 +101,17 @@ export function ProfileMenu() {
     }
   };
 
+  const handleContinueAnonymously = async () => {
+    try {
+      await useAuthStore.getState().continueAnonymously();
+      toast('Signed in anonymously');
+    } catch (error) {
+      toast('Could not sign in anonymously', {
+        description: error instanceof Error ? error.message : undefined,
+      });
+    }
+  };
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -147,10 +158,17 @@ export function ProfileMenu() {
           <SignOut className="size-4" />
           Log out
         </DropdownMenuItem>
-        <DropdownMenuItem onSelect={() => runCommand('app.settings')}>
-          <Gear className="size-4" />
-          Advanced settings
-        </DropdownMenuItem>
+        {identity.isSignedIn ? (
+          <DropdownMenuItem onSelect={() => runCommand('app.settings')}>
+            <Gear className="size-4" />
+            Advanced settings
+          </DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem onSelect={() => void handleContinueAnonymously()}>
+            <UserCircle className="size-4 shrink-0" />
+            Continue anonymously
+          </DropdownMenuItem>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
