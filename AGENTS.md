@@ -105,13 +105,13 @@ needs. Tauri 2 permissions live in `src-tauri/capabilities/*.json`.
 
 The cloud side is a hybrid:
 
-- **Supabase** owns Postgres and Auth only: sign in/out, anonymous sign-in,
-  row-level security. Do not put business logic in Supabase Edge Functions;
-  it would tie the rules to Supabase's runtime.
-- **Cloudflare Worker (Hono)** owns business logic: billing webhooks and
-  entitlements, AI proxying (cloud models via OpenRouter), credit metering and
-  the MCP server. It verifies the Supabase JWT on every request.
-- Structure the Worker as Repository → Service → Controller → Routes.
+- **Supabase** owns Postgres, Auth, and Edge Functions: sign in/out, anonymous sign-in,
+  row-level security, and all business logic (billing webhooks, entitlements,
+  AI proxying via OpenRouter, credit metering, MCP server). JWT verification
+  happens server-side from Supabase.
+- Structure the Worker as Repository → Service → Controller → Routes, or
+  deploy equivalent logic as Supabase Edge Functions with the same Repository
+  → Service → Controller → Routes pattern.
 - Local AI (whisper.cpp transcription, local scene-finding models) runs in the
   Rust side behind one provider interface per capability. Cloud AI goes through
   the Worker so keys stay server-side and every call is metered.
