@@ -1,85 +1,63 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import type { SupabaseClient, User } from '@supabase/supabase-js';
-import { requestEmailLink } from './auth';
+import { authenticate } from './auth';
 
-function fakeClient(opts: {
-  anonymous?: boolean;
-  email?: string;
-  updateResult?: { data?: { user: User }; error?: { message: string; code?: string } };
+function fakeClient(result: {
+  signInWithPassword?: { error?: { message: string } };
+  signUp?: { data?: { session: unknown }; error?: { message: string } };
 }) {
   const calls = {
-    updateUser: vi.fn(async () => opts.updateResult ?? { data: { user: null }, error: null }),
-    signInWithOtp: vi.fn(async () => ({ error: null })),
-    refreshSession: vi.fn(async () => ({ data: { session: null }, error: null })),
+    signInWithPassword: vi.fn(async () => result.signInWithPassword ?? { error: null }),
+    signUp: vi.fn(async () => result.signUp ?? { data: { session: null }, error: null }),
   };
-  const client = {
-    auth: {
-      getUser: vi.fn(async () => ({
-        data: {
-          user: opts.anonymous
-            ? { id: 'anon-1', is_anonymous: true }
-            : { id: 'perm-1', is_anonymous: false, email: opts.email ?? 'a@example.com' },
-        },
-      })),
-      ...calls,
-    },
-  } as unknown as SupabaseClient;
+  const client = { auth: calls } as unknown as SupabaseClient;
   return { client, calls };
 }
 
-describe('requestEmailLink', () => {
-  it('links an email to an anonymous user instead of creating a second account', async () => {
-    const { client, calls } = fakeClient({
-      anonymous: true,
-      updateResult: {
-        data: { user: { id: 'anon-1', is_anonymous: true, new_email: 'new@example.com' } as User },
-      },
-    });
-    const outcome = await requestEmailLink(client, ' new@example.com ');
-    expect(outcome.kind).toBe('confirmation_sent');
-    expect(calls.updateUser).toHaveBeenCalledWith({ email: 'new@example.com' });
-    expect(calls.signInWithOtp).not.toHaveBeenCalled();
-    expect(calls.refreshSession).not.toHaveBeenCalled();
-  });
-
-  it('refreshes the session when email confirmation is not required', async () => {
-    const { client, calls } = fakeClient({
-      anonymous: true,
-      updateResult: { data: { user: { id: 'anon-1', is_anonymous: false } as User } },
-    });
-    const outcome = await requestEmailLink(client, 'new@example.com');
-    expect(outcome.kind).toBe('linked');
-    expect(calls.refreshSession).toHaveBeenCalledOnce();
-    expect(calls.signInWithOtp).not.toHaveBeenCalled();
-  });
-
-  it('explains an email conflict without creating a duplicate user', async () => {
-    const { client, calls } = fakeClient({
-      anonymous: true,
-      updateResult: { error: { message: 'Email exists', code: 'email_exists' } },
-    });
-    const outcome = await requestEmailLink(client, 'taken@example.com');
-    expect(outcome.kind).toBe('email_exists');
-    expect(outcome.message).toMatch(/already has an account/i);
-    expect(calls.signInWithOtp).not.toHaveBeenCalled();
-  });
-
-  it('sends a magic link for users who are not anonymous', async () => {
-    const { client, calls } = fakeClient({ anonymous: false });
-    const outcome = await requestEmailLink(client, 'a@example.com');
-    expect(outcome.kind).toBe('magic_link_sent');
-    expect(calls.signInWithOtp).toHaveBeenCalledWith({
+describe('authenticate', () => {
+  it('signs in with email and password', async () => {
+    const { client, calls } = fakeClient({});
+    const outcome = await authenticate(client, 'sign-in', ' a@example.com ', 'secret123');
+    expect(outcome).toEqual({ kind: 'signed-in', message: 'Signed in.' });
+    expect(calls.signInWithPassword).toHaveBeenCalledWith({
       email: 'a@example.com',
-      options: { shouldCreateUser: true },
+      password: 'secret123',
     });
-    expect(calls.updateUser).not.toHaveBeenCalled();
   });
 
-  it('rejects an empty address', async () => {
-    const { client, calls } = fakeClient({ anonymous: true });
-    const outcome = await requestEmailLink(client, '  ');
-    expect(outcome.kind).toBe('error');
-    expect(calls.updateUser).not.toHaveBeenCalled();
-    expect(calls.signInWithOtp).not.toHaveBeenCalled();
+  it('returns the sign-in error message on bad credentials', async () => {
+    const { client } = fakeClient({
+      signInWithPassword: { error: { message: 'Invalid credentials' } },
+    });
+    expect(await authenticate(client, 'sign-in', 'a@example.com', 'wrong')).toEqual({
+      kind: 'error',
+      message: 'Invalid credentials',
+    });
+  });
+
+  it('creates an account and signs in when no email confirmation is required', async () => {
+    const { client, calls } = fakeClient({ signUp: { data: { session: { access_token: 't' } } } });
+    expect(await authenticate(client, 'sign-up', 'a@example.com', 'secret123')).toEqual({
+      kind: 'signed-in',
+      message: 'Account created. You are signed in.',
+    });
+    expect(calls.signUp).toHaveBeenCalledWith({ email: 'a@example.com', password: 'secret123' });
+  });
+
+  it('asks to confirm the email when sign-up returns no session', async () => {
+    const { client } = fakeClient({});
+    expect(await authenticate(client, 'sign-up', 'a@example.com', 'secret123')).toEqual({
+      kind: 'confirmation_sent',
+      message: 'Check a@example.com to confirm your email, then sign in.',
+    });
+  });
+
+  it('validates the email and password before calling Supabase', async () => {
+    const { client, calls } = fakeClient({});
+    expect((await authenticate(client, 'sign-in', ' ', 'secret123')).kind).toBe('error');
+    expect((await authenticate(client, 'sign-in', 'a@example.com', '')).kind).toBe('error');
+    expect((await authenticate(client, 'sign-up', 'a@example.com', '123')).kind).toBe('error');
+    expect(calls.signInWithPassword).not.toHaveBeenCalled();
+    expect(calls.signUp).not.toHaveBeenCalled();
   });
 });

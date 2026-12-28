@@ -53,6 +53,9 @@ const AboutDialog = lazy(() =>
 const BugReportDialog = lazy(() =>
   import('@/app/dialogs/bug-report-dialog').then((module) => ({ default: module.BugReportDialog })),
 );
+const AuthDialog = lazy(() =>
+  import('@/app/dialogs/auth-dialog').then((module) => ({ default: module.AuthDialog })),
+);
 
 const isSettingsWindow = isTauri() && getCurrentWindow().label === 'settings';
 const isReleaseNotesWindow = isTauri() && getCurrentWindow().label === 'release-notes';
@@ -75,6 +78,7 @@ function AppShell() {
   const preferencesOpen = useUIStore((state) => state.preferencesOpen);
   const aboutOpen = useUIStore((state) => state.aboutOpen);
   const bugReportOpen = useUIStore((state) => state.bugReportOpen);
+  const authOpen = useUIStore((state) => state.authOpen);
   const exportDialogOpen = useProjectStore((state) => state.exportDialogOpen);
 
   useAppCommands();
@@ -84,7 +88,19 @@ function AppShell() {
 
   useEffect(() => {
     void usePreferencesStore.getState().load();
-    if (isSupabaseConfigured) void useAuthStore.getState().init();
+    if (!isSupabaseConfigured) return;
+    let cancelled = false;
+    void useAuthStore
+      .getState()
+      .init()
+      .then(() => {
+        if (!cancelled && !useAuthStore.getState().session) {
+          useUIStore.getState().setAuthOpen(true);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -148,6 +164,7 @@ function AppShell() {
         <Suspense fallback={null}>
           {aboutOpen && <AboutDialog />}
           {bugReportOpen && <BugReportDialog />}
+          {authOpen && <AuthDialog />}
         </Suspense>
       </div>
     );
@@ -201,6 +218,7 @@ function AppShell() {
         {exportDialogOpen && <ExportDialog />}
         {aboutOpen && <AboutDialog />}
         {bugReportOpen && <BugReportDialog />}
+        {authOpen && <AuthDialog />}
       </Suspense>
       <Toaster position="bottom-right" />
     </>

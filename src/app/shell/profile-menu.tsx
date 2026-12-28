@@ -1,4 +1,4 @@
-import { Copy, Gear, Moon, SignOut, Sun, UserCircle } from '@phosphor-icons/react';
+import { Copy, Gear, Moon, SignIn, SignOut, Sun, UserCircle } from '@phosphor-icons/react';
 import { toast } from 'sonner';
 import { IconButton } from '@/components/shared/controls';
 import {
@@ -14,6 +14,7 @@ import { applyTheme, resolveTheme } from '@/lib/theme';
 import { cn } from '@/lib/utils';
 import { useAuthStore } from '@/stores/auth';
 import { usePreferencesStore } from '@/stores/preferences';
+import { useUIStore } from '@/stores/ui';
 
 export interface AccountIdentity {
   name: string;
@@ -101,16 +102,7 @@ export function ProfileMenu() {
     }
   };
 
-  const handleContinueAnonymously = async () => {
-    try {
-      await useAuthStore.getState().continueAnonymously();
-      toast('Signed in anonymously');
-    } catch (error) {
-      toast('Could not sign in anonymously', {
-        description: error instanceof Error ? error.message : undefined,
-      });
-    }
-  };
+  const openAuth = () => useUIStore.getState().setAuthOpen(true);
 
   return (
     <DropdownMenu>
@@ -154,21 +146,21 @@ export function ProfileMenu() {
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuItem disabled={!identity.isSignedIn} onSelect={() => void handleSignOut()}>
-          <SignOut className="size-4" />
-          Log out
-        </DropdownMenuItem>
         {identity.isSignedIn ? (
-          <DropdownMenuItem onSelect={() => runCommand('app.settings')}>
-            <Gear className="size-4" />
-            Advanced settings
+          <DropdownMenuItem onSelect={() => void handleSignOut()}>
+            <SignOut className="size-4" />
+            Log out
           </DropdownMenuItem>
         ) : (
-          <DropdownMenuItem onSelect={() => void handleContinueAnonymously()}>
-            <UserCircle className="size-4 shrink-0" />
-            Continue anonymously
+          <DropdownMenuItem onSelect={openAuth}>
+            <SignIn className="size-4" />
+            Log in or sign up
           </DropdownMenuItem>
         )}
+        <DropdownMenuItem onSelect={() => runCommand('app.settings')}>
+          <Gear className="size-4" />
+          Advanced settings
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

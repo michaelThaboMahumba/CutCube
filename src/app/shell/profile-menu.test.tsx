@@ -119,7 +119,7 @@ describe('ProfileMenu', () => {
     expect(useAuthStore.getState().signOut).toHaveBeenCalledOnce();
   });
 
-  it('shows a signed-out state without an email to copy', async () => {
+  it('shows a signed-out state with a way to log in', async () => {
     const user = userEvent.setup();
     useAuthStore.setState({ session: null });
     renderMenu();
@@ -130,10 +130,7 @@ describe('ProfileMenu', () => {
     expect((screen.getByRole('button', { name: 'Copy email' }) as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(
-      (screen.getByRole('menuitem', { name: 'Log out' }) as HTMLElement).getAttribute(
-        'aria-disabled',
-      ),
-    ).toBe('true');
+    expect(screen.getByRole('menuitem', { name: 'Log in or sign up' })).toBeTruthy();
+    expect(screen.queryByRole('menuitem', { name: 'Log out' })).toBeNull();
   });
 });
