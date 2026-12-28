@@ -1,71 +1,96 @@
-# Changelog
+# CutCube Changelog
 
-All notable changes to CutCube will be documented in this file.
+What's new in CutCube - see what's changed, what's improved, and what to expect.
 
-The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-and this project adheres to [Semantic Versioning](https://semver.org/spec/2.0.0.html).
+## v0.3.2
 
-## [0.3.2] - 2026-12-28
+### You can now start CutCube without signing in
+- Anonymous sign-in: Open CutCube and start working immediately - no sign-up required
+- Upgrade anytime: Click your profile icon to add your email and password to keep your projects and credits
 
-### Added
-- Anonymous sign-in on launch: new users start the app silently without a popup; profile icon opens email/password modal to upgrade in place, preserving existing projects and credits
-- Email and password sign-in/sign-up modal: AuthDialog offers Log in and Sign up tabs with free-editing note and legal copy; opens on launch when signed out; profile menu links to it
-- Continue anonymously option: new users can start the app without immediately providing an email
-- Pricing cards for unauthenticated users: billing section renders Go/Pro/Zen pricing cards when no session is active, allowing plan browsing before signing in
+### New sign-in and sign-up screen
+- Easy log in and sign up with email and password
+- Choose "Log in" or "Sign up" from the authentication dialog
+- First-time users can skip signing in and start anonymously
 
-### Changed
-- Profile menu updated with continue-anonymously flow
-- Auth flow improved: existing users can upgrade from anonymous to email/password in place, preserving all data
-
----
-
-## [0.3.1] - 2026-12-25
-
-### Added
-- Dodo Payments SDK integration: billing API with Go/Pro/Zen plans, checkout sessions, webhook verification, and idempotency key handling
-- Supabase backend: versioned RLS migrations, Dodo webhook verification/idempotency, server-side entitlements, usage and rate-limit edge functions
-- Eight official Dodo Billing SDK components adapted to CutCube tokens: pricing-table-one, subscription-management, usage-meter-circle, billing-screen, payment-method-selector, invoice-history, and dialogs
-- TanStack Query usage cache for billing data with hosted-checkout handoff
-
-### Changed
-- Settings window redesigned: Zed-style layout with sidebar search and sections, immediate save, reset to default, keyboard navigation
-- AI system design documented: SDK evaluation for script generation, transcription/TTS, domain model covering capability registry, discriminated request/response and voiceover state, route resolver, and job state machine
+### Browse plans without signing in
+- View Go, Pro, and Zen pricing cards from the billing screen
+- Try out the app for free before creating an account
+- Plans shown as cards with clear options
 
 ---
 
-## [0.3.0] - 2026-12-22
+## v0.3.1
 
-### Added
-- Full workflow: launch → open movie → loading → real scene detection → scenes/trim/script/voiceover/mix/format → export → done
-- Design tokens and shared shell: title bar, toolbar, resizable panels, timeline area, status bar
-- Videos screen and Scenes screen: four-across grid, keyboard selection, length filter, real FFmpeg thumbnails
-- Trim screen with nudge fields and draggable timeline handles
-- Narration storyboard, Mix and Format screens
-- App menu with About and bug-report dialogs, icon tooltips, wifi signal bars
-- Voiceover record/upload saved through Rust with FFprobe duration
-- Rust `scan_videos` folder scan with a unit test
+### Dodo Payments - New billing system
+- Pay for Go, Pro, or Zen credit plans directly in the app
+- Secure checkout with Dodo Payments
+- Manage your subscription and view billing history
 
-### Changed
-- Migrated from legacy issues to structured AGENTS.md
-- Updated to Node 20 for Vite 8 compatibility
-- FFmpeg/FFprobe at `~/.cache/cutcube/tools` with `CUTCUBE_TOOLS_DIR` override
+### Improved settings and accounts
+- Redesigned settings window with easier navigation
+- Better account management and credit tracking
 
 ---
 
-## [0.2.0] - 2026-12-15
+## v0.3.0
 
-### Added
-- Initial CutCube redesign: Phosphor icons (Regular weight), improved UI polish
-- Settings window: Zed-style layout with sidebar, dark mode surfaces
-- About page: bug reporting, version info, legal copy
-- Native menu: macOS-only, frontend menu for Linux and Windows
+### Full movie-to-reel workflow
+- Turn any movie into a vertical TikTok/Reels/Shorts reel
+- Scene detection: automatically find interesting scenes in your movie
+- Trim and edit clips with precise control
+- Write a script or let AI help generate one
+- Record or generate a voiceover
+- Mix audio and export in 9:16 or 16:9 aspect ratio
+
+### New editor screens
+- Launch screen: start a new project
+- Videos screen: browse and select your movie
+- Scenes screen: view detected scenes in a grid
+- Trim screen: trim clips with nudge fields and timeline handles
+- Script screen: write or generate your narration
+- Voiceover screen: record or import your voice
+- Mix screen: adjust audio levels and settings
+- Format screen: choose export aspect ratio (9:16 or 16:9)
+- Export progress: watch your reel being rendered
+- Export done: finished reel ready to share
+
+### App improvements
+- Title bar and toolbar with resizable panels
+- Timeline area for precise editing
+- Status bar showing connection state and job status
+- App menu with About and bug-report options
+- Phosphor icons throughout the interface
 
 ---
 
-## [0.1.0] - 2026-12-10
+## v0.2.0
 
-### Added
-- CutCube desktop application scaffold
-- Tauri 2 setup with React + TypeScript + Vite
-- Core plugin configuration
-- Basic UI framework with dark surfaces and muted text
+### Redesigned UI
+- Phosphor icons (Regular weight) throughout
+- Dark surface colors: #171917 (app), #121412 (chrome), #141714, #1a1d1a, #1d221d, #1e211e, #252925
+- Borders: #2d332d, #3a423b, #4a544c
+- Text colors: #f2f7f3 / #e8efe9 (primary), #aab3ac (secondary), #8c968e (muted), #4f5a51 (disabled)
+- Accent: mint #a8ecc4 on dark green #0d2418
+- Pills for buttons with 8-12px radii
+- 1280×800 desktop window size
+
+### Navigation
+- Hamburger menu instead of in-app text menus
+- Footer (Status Bar) shared by start and project screens
+- Connection state, AI mode, save state, current job with cancel button
+- Update warnings and usage/plan/version info
+- Overflow menu on narrow windows
+
+---
+
+## v0.1.0
+
+### Initial CutCube release
+- Turn movies into vertical reels for TikTok, Reels, and Shorts
+- AI-assisted scene detection
+- Clip trimming and editing
+- Script writing assistance
+- Voiceover recording and generation
+- Audio mixing and export
+- 9:16 and 16:9 aspect ratio support
