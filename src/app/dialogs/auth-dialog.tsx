@@ -26,6 +26,7 @@ export function AuthDialog() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const isAnonymous = useAuthStore((state) => Boolean(state.session?.user.is_anonymous));
 
   const switchMode = (next: AuthMode) => {
     setMode(next);
@@ -65,7 +66,9 @@ export function AuthDialog() {
             {mode === 'sign-in' ? 'Log in to CutCube' : 'Create your account'}
           </DialogTitle>
           <DialogDescription className="text-center text-xs leading-relaxed">
-            Free editing is included. Log in to keep your projects and use AI features.
+            {isAnonymous && mode === 'sign-up'
+              ? 'Add an email and password to keep your current projects and credits.'
+              : 'Free editing is included. Log in to keep your projects and use AI features.'}
           </DialogDescription>
         </DialogHeader>
 

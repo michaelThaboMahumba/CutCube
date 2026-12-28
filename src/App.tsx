@@ -88,19 +88,7 @@ function AppShell() {
 
   useEffect(() => {
     void usePreferencesStore.getState().load();
-    if (!isSupabaseConfigured) return;
-    let cancelled = false;
-    void useAuthStore
-      .getState()
-      .init()
-      .then(() => {
-        if (!cancelled && !useAuthStore.getState().session) {
-          useUIStore.getState().setAuthOpen(true);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
+    if (isSupabaseConfigured) void useAuthStore.getState().init();
   }, []);
 
   useEffect(() => {

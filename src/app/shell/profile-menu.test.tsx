@@ -119,14 +119,19 @@ describe('ProfileMenu', () => {
     expect(useAuthStore.getState().signOut).toHaveBeenCalledOnce();
   });
 
-  it('shows a signed-out state with a way to log in', async () => {
+  it('shows a way to log in or sign up for anonymous users', async () => {
     const user = userEvent.setup();
-    useAuthStore.setState({ session: null });
+    useAuthStore.setState({
+      session: {
+        access_token: 'token',
+        user: { id: 'anon-1', is_anonymous: true },
+      } as never,
+    });
     renderMenu();
 
     await user.click(screen.getByRole('button', { name: 'Account menu' }));
-    expect(await screen.findByText('Not signed in')).toBeTruthy();
-    expect(screen.getByText('Sign in to sync')).toBeTruthy();
+    expect(await screen.findByText('Guest')).toBeTruthy();
+    expect(screen.getByText('No email added')).toBeTruthy();
     expect((screen.getByRole('button', { name: 'Copy email' }) as HTMLButtonElement).disabled).toBe(
       true,
     );

@@ -75,6 +75,7 @@ export function ProfileMenu() {
   const theme = usePreferencesStore((state) => state.preferences.theme);
   const setPreference = usePreferencesStore((state) => state.setPreference);
   const identity = accountIdentity(session?.user);
+  const isAnonymous = Boolean(session?.user.is_anonymous);
   const isDark = resolveTheme(theme) === 'dark';
 
   const copyEmail = async () => {
@@ -94,7 +95,7 @@ export function ProfileMenu() {
   const handleSignOut = async () => {
     try {
       await signOut();
-      toast('Logged out');
+      toast('Logged out. You can keep editing locally.');
     } catch (error) {
       toast('Could not log out', {
         description: error instanceof Error ? error.message : undefined,
@@ -116,7 +117,7 @@ export function ProfileMenu() {
           <div className="min-w-0">
             <div className="truncate text-sm font-medium text-ink">{identity.name}</div>
             <div className="mt-0.5 truncate text-xs text-muted" title={identity.email ?? undefined}>
-              {identity.email ?? (identity.isSignedIn ? 'No email added' : 'Sign in to sync')}
+              {identity.email ?? (identity.isSignedIn ? 'No email added' : 'Log in to sync')}
             </div>
           </div>
           <button
@@ -146,7 +147,7 @@ export function ProfileMenu() {
 
         <DropdownMenuSeparator />
 
-        {identity.isSignedIn ? (
+        {identity.isSignedIn && !isAnonymous ? (
           <DropdownMenuItem onSelect={() => void handleSignOut()}>
             <SignOut className="size-4" />
             Log out
